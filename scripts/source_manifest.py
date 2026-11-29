@@ -28,13 +28,22 @@ def load_pair(root: Path, manifest: Path):
             raise ValueError(f"{path.name}: scene and capture date disagree")
         if set(entry["assets"]) != {"red", "nir", "qa", "saturation"}:
             raise ValueError(f"{path.name}: incomplete Landsat asset list")
+        reference = entry["assets"]["red"]["window"]
         for asset in entry["assets"].values():
             source = urlsplit(asset["url"])
             if source.scheme != "https" or not source.netloc or source.query:
                 raise ValueError(f"{path.name}: source must be a public HTTPS asset URL")
-            _, _, width, height = asset["window"]
+            window = asset["window"]
+            if not isinstance(window, list) or len(window) != 4 or any(
+                    type(value) is not int or value < 0 for value in window):
+                raise ValueError(f"{path.name}: source window must contain four nonnegative integers")
+            _, _, width, height = window
             if (width, height) != (chip["width"], chip["height"]):
                 raise ValueError(f"{path.name}: source window and chip shape disagree")
+            if window != reference:
+                raise ValueError(f"{path.name}: Landsat assets use different source windows")
         paths.append(path)
         chips.append(chip)
+    if chips[0]["scene"] == chips[1]["scene"]:
+        raise ValueError("A source pair must contain two distinct Landsat scenes")
     return paths, chips

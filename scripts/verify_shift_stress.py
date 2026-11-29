@@ -189,6 +189,53 @@ def verify_class_geotiff(folder):
                 assert not destination.exists()
             else:
                 raise AssertionError((band, invalid))
+        for name, changes in (
+            ("noninteger pixel size", {"cell": 30.0}),
+            ("boolean origin", {"x": True}),
+            ("non-UTM projection", {"epsg": 4326}),
+            ("invalid QA flag", {"qa_screened": "true"}),
+            ("mixed audit modes", {"stability": [0, 0]}),
+        ):
+            invalid = dict(boundary, **changes)
+            source.write_text(json.dumps(invalid), encoding="utf-8")
+            destination = directory / "invalid"
+            try:
+                export(source, destination)
+            except ValueError:
+                assert not destination.exists()
+            else:
+                raise AssertionError(name)
+        invalid = {key: value for key, value in boundary.items() if key not in ("classes", "delta")}
+        invalid.update(stability=[0, 0], threshold=0)
+        source.write_text(json.dumps(invalid), encoding="utf-8")
+        try:
+            export(source, directory / "invalid")
+        except ValueError:
+            assert not (directory / "invalid").exists()
+        else:
+            raise AssertionError("a stability grid needs a valid threshold")
+        print("PASS GeoTIFF rejects invalid metadata and mixed audit grids before writing")
+
+
+def verify_source_manifest():
+    manifest = ROOT / "data/nanjing/sources.json"
+    load_pair(ROOT, manifest)
+    with TemporaryDirectory() as folder:
+        altered = Path(folder) / "sources.json"
+        entries = json.loads(manifest.read_bytes())
+        cases = [[entries[0], entries[0]]]
+        for band, column in (("nir", 3671), ("qa", -1)):
+            candidate = json.loads(manifest.read_bytes())
+            candidate[0]["assets"][band]["window"][0] = column
+            cases.append(candidate)
+        for candidate in cases:
+            altered.write_text(json.dumps(candidate), encoding="utf-8")
+            try:
+                load_pair(ROOT, altered)
+            except ValueError:
+                continue
+            raise AssertionError("invalid scene pair or band window was accepted")
+    print("PASS archived source pair rejects duplicate scenes and shifted/negative band windows")
 
 
 def verify_sweep(paths, a, b, screen, offsets, flags, *, boundary=False):
@@ -292,6 +339,7 @@ def main():
     args = parser.parse_args()
     if not __debug__:
         parser.error("enable Python assertions (remove -O or PYTHONOPTIMIZE)")
+    verify_source_manifest()
     folders = ("data/nanjing",) if args.quick else ("data", "data/feidong", "data/nanjing")
     for folder in folders:
         paths, (a, b) = load_pair(ROOT, ROOT / folder / "sources.json")

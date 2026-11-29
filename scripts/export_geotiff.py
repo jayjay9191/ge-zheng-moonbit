@@ -11,10 +11,22 @@ from rasterio.transform import from_origin
 def export(source: Path, output: Path, *, float64: bool = False) -> tuple[Path, ...]:
     grid = json.loads(source.read_bytes())
     shape = grid["height"], grid["width"]
-    if grid["cell"] != 30 or min(shape) <= 0:
+    if (type(grid["cell"]) is not int or grid["cell"] != 30
+            or not all(type(size) is int and 1 <= size <= 2048 for size in shape)
+            or any(type(grid[key]) is not int for key in ("x", "y"))):
         raise ValueError("A 30 m pixel-grid audit result is required")
+    epsg = grid["epsg"]
+    if type(epsg) is not int or not (32601 <= epsg <= 32660 or 32701 <= epsg <= 32760):
+        raise ValueError("A WGS84 UTM projection is required")
+    threshold = grid.get("threshold")
+    if type(threshold) not in (float, int) or not 0 < threshold <= 2:
+        raise ValueError("Invalid NDVI threshold")
+    if type(grid.get("qa_screened")) is not bool:
+        raise ValueError("Invalid QA screening flag")
     excluded = -32768
     if "stability" in grid:
+        if "classes" in grid or "delta" in grid:
+            raise ValueError("Classification and stability grids must be exported separately")
         codes = grid["stability"]
         if len(codes) != shape[0] * shape[1] or any(
                 type(code) is not int or code not in (-2, -1, 0, 1, 2) for code in codes):
@@ -32,9 +44,6 @@ def export(source: Path, output: Path, *, float64: bool = False) -> tuple[Path, 
                 value is not None and (type(value) not in (float, int) or not -2 <= value <= 2)
                 for value in values):
             raise ValueError("Invalid NDVI difference raster")
-        threshold = grid.get("threshold")
-        if type(threshold) not in (float, int) or not 0 < threshold <= 2:
-            raise ValueError("Invalid NDVI threshold")
         for code, value in zip(codes, values, strict=True):
             if (code == -2) != (value is None):
                 raise ValueError("Classification and difference masks disagree")
