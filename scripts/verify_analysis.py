@@ -551,6 +551,7 @@ def main():
                     print(f"PASS {folder} margin sweep: {expected}, first inconclusive: {first_uncertain}")
             if not flags:
                 reverse = run_pair(paths[::-1], "0.2,0.5", threshold="--transitions")
+                assert reverse["counts"] == [list(column) for column in zip(*expected_transitions)]
                 assert reverse["summary"]["cut_crossings"] == [
                     dict(threshold=float(cut), up=down, down=up, net=down - up)
                     for cut, (up, down) in zip(cuts, cut_counts)
@@ -570,6 +571,16 @@ def main():
             if cutoff == 0.15:
                 classes = screened["classes"]
                 water_codes = screened["water_code"]
+                reverse = run_pair(paths[::-1], threshold=str(cutoff))
+                assert reverse["classes"] == [code if code == -2 else -code for code in classes]
+                assert reverse["delta"] == [None if delta is None else -delta for delta in screened["delta"]]
+                assert reverse["before_reason"] == screened["after_reason"]
+                assert reverse["after_reason"] == screened["before_reason"]
+                assert reverse["water_code"] == [
+                    -1 if code == -1 else (code >> 1) | ((code & 1) << 1)
+                    for code in water_codes
+                ]
+                print(f"PASS {folder} reversed dates: class, delta, QA and water agree at {len(classes)} pixels")
             assert row["counts"] == dict(gain=gains[i], loss=losses[i], valid=valid,
                                           excluded=excluded, stable=valid-gains[i]-losses[i])
         assert run(folder, "--sweep", "0.2,0.1")["rows"][0]["threshold"] == 0.2

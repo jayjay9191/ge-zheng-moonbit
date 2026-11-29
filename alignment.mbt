@@ -84,7 +84,6 @@ pub fn alignment_stress_with_bounds(
   let gain = Array::make(offsets.length(), 0)
   let loss = Array::make(offsets.length(), 0)
   let differences = Array::make(offsets.length(), 0)
-  let classes = Array::make(offsets.length(), 0)
   let stability = Array::make(width * height, -2)
   let mut unstable = 0
   let mut certain = 0
@@ -94,23 +93,26 @@ pub fn alignment_stress_with_bounds(
     index,
     deltas,
   ) => {
-    for i in 0..<offsets.length() {
-      classes[i] = classify_change(deltas[i], threshold)
-    }
+    let base = classify_change(deltas[0], threshold)
     let mut lowest = 1
     let mut highest = -1
     let mut any_stable = false
     let mut agrees = true
     for i in 0..<offsets.length() {
-      lowest = lowest.min(classes[i])
-      highest = highest.max(classes[i])
-      any_stable = any_stable || classes[i] == 0
-      if classes[i] == 1 {
+      let code = if i == 0 {
+        base
+      } else {
+        classify_change(deltas[i], threshold)
+      }
+      lowest = lowest.min(code)
+      highest = highest.max(code)
+      any_stable = any_stable || code == 0
+      if code == 1 {
         gain[i] += 1
-      } else if classes[i] == -1 {
+      } else if code == -1 {
         loss[i] += 1
       }
-      if classes[i] != classes[0] {
+      if code != base {
         differences[i] += 1
         agrees = false
       }
@@ -125,7 +127,7 @@ pub fn alignment_stress_with_bounds(
       opposite += 1
     }
     stability[index] = if agrees {
-      classes[0]
+      base
     } else {
       unstable += 1
       2
