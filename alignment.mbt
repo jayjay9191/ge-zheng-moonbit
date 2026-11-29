@@ -40,6 +40,17 @@ pub(all) struct AlignmentChangeBounds {
 }
 
 ///|
+/// Signed gain minus loss, measured in pixels on the common valid footprint.
+#derive(ToJson)
+pub(all) struct AlignmentDirectionBounds {
+  aligned_net : Int32
+  shared_minimum : Int32
+  shared_maximum : Int32
+  pixelwise_minimum : Int32
+  pixelwise_maximum : Int32
+}
+
+///|
 /// Sample the second chip at the aligned location and its four immediate
 /// neighbours. All scenarios share the same footprint and valid population.
 /// The stability raster uses -2 for masked cells, -1/0/1 for unanimous
@@ -74,6 +85,28 @@ pub fn alignment_stress_with_bounds(
   min_coverage~ : Double = 0.0,
   include_diagonals~ : Bool = false,
 ) -> (AlignmentStress, AlignmentChangeBounds) raise AuditError {
+  let (stress, bounds, _) = alignment_stress_with_direction(
+    before,
+    after,
+    threshold,
+    screen_qa~,
+    min_coverage~,
+    include_diagonals~,
+  )
+  (stress, bounds)
+}
+
+///|
+/// Bound the signed net when the offset is shared by the entire footprint
+/// and when each pixel can choose independently from the same tested offsets.
+pub fn alignment_stress_with_direction(
+  before : Chip,
+  after : Chip,
+  threshold : Double,
+  screen_qa~ : Bool = true,
+  min_coverage~ : Double = 0.0,
+  include_diagonals~ : Bool = false,
+) -> (AlignmentStress, AlignmentChangeBounds, AlignmentDirectionBounds) raise AuditError {
   validate_threshold(threshold)
   validate_coverage(min_coverage)
   let window = alignment_window(before, after)
@@ -89,6 +122,8 @@ pub fn alignment_stress_with_bounds(
   let mut certain = 0
   let mut possible = 0
   let mut opposite = 0
+  let mut pixelwise_minimum = 0
+  let mut pixelwise_maximum = 0
   let valid = scan_alignment(before, after, window, offsets, screen_qa, (
     index,
     deltas,
@@ -121,6 +156,20 @@ pub fn alignment_stress_with_bounds(
     if (votes & 5) == 5 {
       opposite += 1
     }
+    pixelwise_minimum += if (votes & 1) != 0 {
+      -1
+    } else if (votes & 2) != 0 {
+      0
+    } else {
+      1
+    }
+    pixelwise_maximum += if (votes & 4) != 0 {
+      1
+    } else if (votes & 2) != 0 {
+      0
+    } else {
+      -1
+    }
     stability[index] = if votes == 1 << (base + 1) {
       base
     } else {
@@ -131,12 +180,18 @@ pub fn alignment_stress_with_bounds(
   let valid_fraction = shared_coverage(valid, width * height, min_coverage)
   let mut min_change = valid
   let mut max_change = 0
+  let aligned_net = gain[0] - loss[0]
+  let mut shared_minimum = aligned_net
+  let mut shared_maximum = aligned_net
   let scenarios : Array[ShiftScenario] = []
   for i in 0..<offsets.length() {
     let (dc, dr) = offsets[i]
     let changed = gain[i] + loss[i]
+    let net = gain[i] - loss[i]
     min_change = min_change.min(changed)
     max_change = max_change.max(changed)
+    shared_minimum = shared_minimum.min(net)
+    shared_maximum = shared_maximum.max(net)
     scenarios.push({
       dc,
       dr,
@@ -170,7 +225,14 @@ pub fn alignment_stress_with_bounds(
     possible_change_m2: possible.to_int64() * 900L,
     opposite_direction: opposite,
   }
-  (stress, bounds)
+  let direction = {
+    aligned_net,
+    shared_minimum,
+    shared_maximum,
+    pixelwise_minimum,
+    pixelwise_maximum,
+  }
+  (stress, bounds, direction)
 }
 
 ///|

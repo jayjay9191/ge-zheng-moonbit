@@ -11,6 +11,8 @@ pub fn alignment_stress(Chip, Chip, Double, screen_qa? : Bool, min_coverage? : D
 
 pub fn alignment_stress_with_bounds(Chip, Chip, Double, screen_qa? : Bool, min_coverage? : Double, include_diagonals? : Bool) -> (AlignmentStress, AlignmentChangeBounds) raise AuditError
 
+pub fn alignment_stress_with_direction(Chip, Chip, Double, screen_qa? : Bool, min_coverage? : Double, include_diagonals? : Bool) -> (AlignmentStress, AlignmentChangeBounds, AlignmentDirectionBounds) raise AuditError
+
 pub fn alignment_threshold_sweep(Chip, Chip, Array[Double], include_diagonals? : Bool, screen_qa? : Bool, min_coverage? : Double) -> AlignmentThresholdSweep raise AuditError
 
 pub fn change_regions(Audit, connectivity? : Int32, min_pixels? : Int32, land_only? : Bool) -> ChangeRegions raise AuditError
@@ -67,6 +69,15 @@ pub(all) struct AlignmentChangeBounds {
   certain_change_m2 : Int64
   possible_change_m2 : Int64
   opposite_direction : Int32
+}
+
+#derive(@json.ToJson)
+pub(all) struct AlignmentDirectionBounds {
+  aligned_net : Int32
+  shared_minimum : Int32
+  shared_maximum : Int32
+  pixelwise_minimum : Int32
+  pixelwise_maximum : Int32
 }
 
 #derive(@json.ToJson)

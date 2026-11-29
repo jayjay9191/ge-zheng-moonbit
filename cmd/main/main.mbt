@@ -312,7 +312,7 @@ fn main {
       return
     }
     if shift_stress {
-      let (result, bounds) = @audit.alignment_stress_with_bounds(
+      let (result, bounds, direction) = @audit.alignment_stress_with_direction(
         before,
         after,
         threshold,
@@ -323,6 +323,7 @@ fn main {
       let response = Json(result)
       if response is Object(fields) {
         fields["pixelwise_change_bounds"] = Json(bounds)
+        fields["directional_net"] = Json(direction)
       }
       println(response.stringify())
       return

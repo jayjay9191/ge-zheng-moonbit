@@ -271,6 +271,21 @@ def verify_sweep(paths, a, b, screen, offsets, flags, *, boundary=False):
         print(f"PASS Nanjing sweep: cutoff {pivot!r}, both adjacent Doubles and repeated cutoff")
 
 
+def verify_direction(actual, scans):
+    nets = [sum(scan) for scan in scans]
+    votes = [set(pixel) for pixel in zip(*scans, strict=True)]
+    expected = {
+        "aligned_net": nets[0],
+        "shared_minimum": min(nets),
+        "shared_maximum": max(nets),
+        "pixelwise_minimum": sum(map(min, votes)),
+        "pixelwise_maximum": sum(map(max, votes)),
+    }
+    assert actual["directional_net"] == expected
+    assert expected["pixelwise_minimum"] <= min(nets) <= max(nets) <= expected["pixelwise_maximum"]
+    return expected
+
+
 def verify_cropped_pairs(args):
     paths, chips = load_pair(ROOT, ROOT / "data/nanjing/sources.json")
     # Crop one date at a time to verify nonzero offsets in both directions.
@@ -287,13 +302,14 @@ def verify_cropped_pairs(args):
                                  for row in range(r0, r0 + height)
                                  for col in range(c0, c0 + width)]
             a, b = (clipped, chips[1]) if cropped == 0 else (chips[0], clipped)
-            xs, ys, _, codes = reference(a, b, Fraction(3, 20), True, offsets)
+            xs, ys, scans, codes = reference(a, b, Fraction(3, 20), True, offsets)
             path = Path(temp) / f"cropped-{cropped}.json"
             path.write_text(json.dumps(clipped), encoding="utf-8")
             pair = (path, paths[1]) if cropped == 0 else (paths[0], path)
             flags = ["--include-diagonals"]
             actual = run(*pair, 0.15, "--shift-stress", *flags)
             assert actual["stability"] == codes
+            verify_direction(actual, scans)
             if args.geotiff:
                 verify_geotiff(actual, a, b, xs, ys, codes)
             verify_sweep(pair, a, b, True, offsets, flags)
@@ -381,8 +397,10 @@ def main():
                 assert (int(bounds["certain_change_m2"]), int(bounds["possible_change_m2"]),
                         bounds["opposite_direction"]) == (lower, upper, flips)
                 assert lower <= min(areas) <= max(areas) <= upper
+                expected_net = verify_direction(actual, scans)
                 print(f"{folder} QA={screen} offsets={len(offsets)}: {valid} valid, "
                       f"{codes.count(2)} unstable, pixelwise bounds {lower}..{upper} m^2, {flips} sign flips")
+                print(f"  signed net pixels: {expected_net}")
                 if diagonals:
                     if not args.quick:
                         assert valid <= axial_valid

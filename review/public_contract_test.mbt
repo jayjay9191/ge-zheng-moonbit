@@ -613,7 +613,14 @@ test "pixelwise change bounds distinguish certain magnitude from uncertain sign"
   nir[5] = 8000
   nir[9] = 20000
   let after = { ..chip, scene: "after", date: "2024-09-25", nir, }
-  let (stress, bounds) = @lib.alignment_stress_with_bounds(chip, after, 0.15)
+  let (stress, bounds, net) = @lib.alignment_stress_with_direction(
+    chip, after, 0.15,
+  )
+  assert_eq(
+    (net.aligned_net, net.shared_minimum, net.shared_maximum),
+    (3, 1, 3),
+  )
+  assert_eq((net.pixelwise_minimum, net.pixelwise_maximum), (0, 3))
   assert_eq(stress.stability, [2, 1, 2])
   assert_eq(
     (bounds.certain_change_m2, bounds.possible_change_m2),
