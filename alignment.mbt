@@ -94,19 +94,15 @@ pub fn alignment_stress_with_bounds(
     deltas,
   ) => {
     let base = classify_change(deltas[0], threshold)
-    let mut lowest = 1
-    let mut highest = -1
-    let mut any_stable = false
-    let mut agrees = true
+    // Bits from low to high represent loss, stable and gain.
+    let mut votes = 0
     for i in 0..<offsets.length() {
       let code = if i == 0 {
         base
       } else {
         classify_change(deltas[i], threshold)
       }
-      lowest = lowest.min(code)
-      highest = highest.max(code)
-      any_stable = any_stable || code == 0
+      votes = votes | (1 << (code + 1))
       if code == 1 {
         gain[i] += 1
       } else if code == -1 {
@@ -114,19 +110,18 @@ pub fn alignment_stress_with_bounds(
       }
       if code != base {
         differences[i] += 1
-        agrees = false
       }
     }
-    if !any_stable {
+    if (votes & 2) == 0 {
       certain += 1
     }
-    if lowest < 0 || highest > 0 {
+    if (votes & 5) != 0 {
       possible += 1
     }
-    if lowest < 0 && highest > 0 {
+    if (votes & 5) == 5 {
       opposite += 1
     }
-    stability[index] = if agrees {
+    stability[index] = if votes == 1 << (base + 1) {
       base
     } else {
       unstable += 1

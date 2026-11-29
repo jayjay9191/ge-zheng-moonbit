@@ -24,27 +24,39 @@ def ndvi(chip, index, screen):
     return Fraction(11 * (nir - red), 11 * (nir + red) - 160000)
 
 
-def reference(a, b, cut, screen, offsets):
+def reference_deltas(a, b, screen, offsets):
     # Derive candidate indices independently from absolute easting and northing.
     dx = (b["x"] - a["x"]) // a["cell"]
     dy = (a["y"] - b["y"]) // a["cell"]
     xs = range(max(0, dx + 1), min(a["width"], dx + b["width"] - 1))
     ys = range(max(0, dy + 1), min(a["height"], dy + b["height"] - 1))
-    scans = [[] for _ in offsets]
-    codes = []
+    deltas = []
     for row in ys:
         for col in xs:
             previous = ndvi(a, row * a["width"] + col, screen)
             values = [ndvi(b, (row - dy + dr) * b["width"] + col - dx + dc, screen)
                       for dc, dr in offsets]
             if previous is None or None in values:
-                codes.append(-2)
+                deltas.append(None)
                 continue
-            verdicts = [int(value - previous >= cut) - int(value - previous <= -cut)
-                        for value in values]
-            for scan, verdict in zip(scans, verdicts, strict=True):
-                scan.append(verdict)
-            codes.append(verdicts[0] if len(set(verdicts)) == 1 else 2)
+            # Rational DN calculation, rounded only at the public Double boundary.
+            deltas.append([float(value - previous) for value in values])
+    return xs, ys, deltas
+
+
+def reference(a, b, cut, screen, offsets):
+    xs, ys, deltas = reference_deltas(a, b, screen, offsets)
+    cut = float(cut)
+    scans = [[] for _ in offsets]
+    codes = []
+    for row in deltas:
+        if row is None:
+            codes.append(-2)
+            continue
+        verdicts = [int(delta >= cut) - int(delta <= -cut) for delta in row]
+        for scan, verdict in zip(scans, verdicts, strict=True):
+            scan.append(verdict)
+        codes.append(verdicts[0] if len(set(verdicts)) == 1 else 2)
     return xs, ys, scans, codes
 
 
@@ -179,28 +191,37 @@ def verify_class_geotiff(folder):
                 raise AssertionError((band, invalid))
 
 
-def verify_sweep(paths, a, b, screen, offsets, flags):
-    cuts = [Fraction(1, 5), Fraction(1, 10), Fraction(3, 20), Fraction(3, 20), Fraction(2)]
-    actual = run(*paths, "--shift-sweep", ",".join(str(float(cut)) for cut in cuts), *flags)
+def verify_sweep(paths, a, b, screen, offsets, flags, *, boundary=False):
+    xs, ys, grid = reference_deltas(a, b, screen, offsets)
+    deltas = [row for row in grid if row is not None]
+    cuts = [0.2, 0.1, 0.15, 0.15, 2.0]
+    if boundary:
+        maxima = (max(map(abs, row)) for row in deltas)
+        pivot = next(magnitude for magnitude in maxima if 0.0 < magnitude < 2.0)
+        prior, following = math.nextafter(pivot, 0.0), math.nextafter(pivot, math.inf)
+        cuts.extend((following, pivot, prior, pivot))
+    actual = run(*paths, "--shift-sweep", ",".join(map(str, cuts)), *flags)
     assert actual["offsets"] == len(offsets)
     assert actual["qa_screened"] == screen
-    assert [row["threshold"] for row in actual["rows"]] == list(map(float, cuts))
+    assert [row["threshold"] for row in actual["rows"]] == cuts
+    assert (actual["x"], actual["y"], actual["width"], actual["height"]) == (
+        a["x"] + 30 * xs.start, a["y"] - 30 * ys.start, len(xs), len(ys))
+    assert actual["valid"] == len(deltas)
+    assert actual["valid_fraction"] == len(deltas) / (len(xs) * len(ys))
     reference_counts = {}
     for cut, row in zip(cuts, actual["rows"], strict=True):
         if cut not in reference_counts:
-            xs, ys, scans, _ = reference(a, b, cut, screen, offsets)
-            assert (actual["x"], actual["y"], actual["width"], actual["height"]) == (
-                a["x"] + 30 * xs.start, a["y"] - 30 * ys.start, len(xs), len(ys))
-            count = len(scans[0])
-            assert actual["valid"] == count
-            assert actual["valid_fraction"] == count / (len(xs) * len(ys))
-            votes = [set(values) for values in zip(*scans, strict=True)]
+            votes = [{int(delta >= cut) - int(delta <= -cut) for delta in values}
+                     for values in deltas]
             reference_counts[cut] = (900 * sum(0 not in v for v in votes),
                                      900 * sum(v != {0} for v in votes),
                                      sum({-1, 1} <= v for v in votes))
         bounds = row["bounds"]
         assert (int(bounds["certain_change_m2"]), int(bounds["possible_change_m2"]),
                 bounds["opposite_direction"]) == reference_counts[cut], (cut, row)
+    if boundary:
+        assert reference_counts[pivot][1] > reference_counts[following][1]
+        print(f"PASS Nanjing sweep: cutoff {pivot!r}, both adjacent Doubles and repeated cutoff")
 
 
 def verify_cropped_pairs(args):
@@ -289,7 +310,8 @@ def main():
                     verify_geotiff(actual, a, b, xs, ys, codes)
                 valid = len(scans[0])
                 assert actual["valid"] == valid
-                verify_sweep(paths, a, b, screen, offsets, flags)
+                verify_sweep(paths, a, b, screen, offsets, flags,
+                             boundary=folder == "data/nanjing" and screen and diagonals)
                 assert actual["width"] == len(xs) and actual["height"] == len(ys)
                 assert actual["x"] == a["x"] + xs.start * 30
                 assert actual["y"] == a["y"] - ys.start * 30
