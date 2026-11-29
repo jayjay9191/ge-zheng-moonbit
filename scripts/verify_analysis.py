@@ -144,6 +144,50 @@ def region_reference(classes, width, code, connectivity, minimum):
                 discarded_regions=len(sizes)-len(retained), discarded_pixels=pixels-sum(retained))
 
 
+def verify_region_runs():
+    # Build reflectance chips from a known mask so the oracle need not read the CLI's classes.
+    rng = Random(27)
+    with TemporaryDirectory() as folder:
+        paths = [str(Path(folder) / name) for name in ("before.json", "after.json")]
+        for width, height in ((1, 19), (19, 1), (31, 17), (257, 33)):
+            codes = []
+            for row in range(height):
+                for col in range(width):
+                    if row % 7 == 0:
+                        code = 1
+                    elif row % 7 == 1:
+                        code = 1 if (col // 4) % 2 else -1
+                    else:
+                        code = rng.choice((-2, -1, 0, 1, 1, 1))
+                    codes.append(code)
+            wet = [code != -2 and (i * 7 + i // width) % 13 == 2
+                   for i, code in enumerate(codes)]
+            size = len(codes)
+            before = dict(scene="region-run-before", date="2024-01-01", epsg=32650,
+                          x=300000, y=3500000, width=width, height=height, cell=30,
+                          red=[16000] * size, nir=[18000] * size, qa=[0] * size,
+                          saturation=[0] * size)
+            after = dict(before, scene="region-run-after", date="2024-01-17",
+                         red=[{-2: 16000, -1: 24500, 0: 16000, 1: 10500}[code] for code in codes],
+                         qa=[8 if code == -2 else 128 if water else 0
+                             for code, water in zip(codes, wet, strict=True)])
+            for path, chip in zip(paths, (before, after), strict=True):
+                Path(path).write_text(json.dumps(chip), encoding="utf-8")
+            for connectivity, minimum, land in product((4, 8), (1, 4), (False, True)):
+                flags = ("--land-only",) if land else ()
+                actual = run_pair(paths, "--regions", str(connectivity),
+                                  "--min-region-pixels", str(minimum), *flags)
+                cells = [-2 if land and water else code
+                         for code, water in zip(codes, wet, strict=True)]
+                for trend, code in (("gain", 1), ("loss", -1)):
+                    expected = region_reference(cells, width, code, connectivity, minimum)
+                    expected["water_excluded_pixels"] = codes.count(code) - cells.count(code)
+                    stats = actual[trend]
+                    stats["largest_area_m2"] = int(stats["largest_area_m2"])
+                    assert stats == expected, (width, height, connectivity, minimum, land, trend)
+    print("PASS 32 region scans match independent per-pixel BFS on stripes, holes and narrow grids")
+
+
 def verify_shifted():
     # An asymmetric integer offset, with distinct QA and water observations.
     before = dict(scene="synthetic-A", date="2024-01-01", epsg=32650, x=300000, y=3500000,
@@ -629,6 +673,7 @@ def main():
     print(f"PASS independent Fraction replay: {compared:,} pixel comparisons; max delta error {max_error:.3g}")
     verify_shifted()
     verify_decimal_cutoffs()
+    verify_region_runs()
     for flags in (("--sweep", "0"), ("--sweep", ""), ("--sweep", "2.01"),
                   ("--tiles", "0x2"), ("--tiles", "2"), ("--tiles",),
                   ("--tiles", "129x2"), ("--sweep", "--qa-impact"),

@@ -50,17 +50,33 @@ pub fn change_regions(
   let small_regions = Array::make(4, 0)
   let small_pixels = Array::make(4, 0)
   let largest = Array::make(4, 0)
-  let stack : Array[Int32] = []
-  let steps = [
-    (0, -1),
-    (0, 1),
-    (-1, 0),
-    (1, 0),
-    (-1, -1),
-    (-1, 1),
-    (1, -1),
-    (1, 1),
-  ]
+  let width = audit.width
+  let halo = if connectivity == 8 { 1 } else { 0 }
+  let adjacent_rows = [-1, 1]
+  let runs : Array[(Int32, Int32, Int32)] = []
+  let available = (index, code) => {
+    !seen[index] &&
+    audit.classes[index] == code &&
+    (!land_only || audit.water_code[index] == 0)
+  }
+  // A frontier entry is one maximal horizontal run. Claim its pixels at
+  // discovery so two adjacent runs cannot enqueue or count it twice.
+  let push_run = (row, seed, code) => {
+    let start = row * width
+    let mut left = seed
+    let mut right = seed
+    while left > 0 && available(start + left - 1, code) {
+      left -= 1
+    }
+    while right + 1 < width && available(start + right + 1, code) {
+      right += 1
+    }
+    for col in left..<=right {
+      seen[start + col] = true
+    }
+    runs.push((row, left, right))
+    right + 1
+  }
   for i in 0..<size {
     let code = audit.classes[i]
     let slot = class_slot(code)
@@ -79,25 +95,23 @@ pub fn change_regions(
       continue
     }
     let mut pixels = 0
-    stack.push(i)
-    seen[i] = true
-    while stack.pop() is Some(index) {
-      pixels += 1
-      let base_row = index / audit.width
-      let base_col = index % audit.width
-      for j in 0..<connectivity {
-        let (dr, dc) = steps[j]
-        let row = base_row + dr
-        let col = base_col + dc
-        if row < 0 || row >= audit.height || col < 0 || col >= audit.width {
+    ignore(push_run(i / width, i % width, code))
+    while runs.pop() is Some((row, left, right)) {
+      pixels += right - left + 1
+      for step in adjacent_rows {
+        let neighbor = row + step
+        if neighbor < 0 || neighbor >= audit.height {
           continue
         }
-        let neighbor = row * audit.width + col
-        if !seen[neighbor] &&
-          audit.classes[neighbor] == code &&
-          (!land_only || audit.water_code[neighbor] == 0) {
-          seen[neighbor] = true
-          stack.push(neighbor)
+        let start = neighbor * width
+        let hi = (right + halo).min(width - 1)
+        let mut col = (left - halo).max(0)
+        while col <= hi {
+          if available(start + col, code) {
+            col = push_run(neighbor, col, code)
+          } else {
+            col += 1
+          }
         }
       }
     }

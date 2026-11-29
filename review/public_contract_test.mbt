@@ -33,6 +33,47 @@ test "review sample reproduces land-only NDVI movement" {
 }
 
 ///|
+test "review sample separates diagonal patches when their water bridge is removed" {
+  let (template, _) = review_threshold_pair()
+  let first = {
+    ..template,
+    width: 3,
+    height: 2,
+    red: [14000, 14000, 14000, 14000, 14000, 14000],
+    nir: [18000, 18000, 18000, 18000, 18000, 18000],
+    qa: [0, 0, 0, 0, 0, 0],
+    saturation: [0, 0, 0, 0, 0, 0],
+  }
+  let second = {
+    ..first,
+    scene: "review-patch-after",
+    date: "2024-09-25",
+    red: [10000, 10000, 14000, 14000, 14000, 10000],
+    qa: [0, 128, 0, 0, 0, 0],
+  }
+  let audit = @lib.compare_classification(first, second, 0.15)
+  let four = @lib.change_regions(audit).gain
+  assert_eq((four.regions, four.pixels, four.largest_pixels), (2, 3, 2))
+  let eight = @lib.change_regions(audit, connectivity=8).gain
+  assert_eq((eight.regions, eight.pixels, eight.largest_area_m2), (1, 3, 2700L))
+  let land = @lib.change_regions(
+      audit,
+      connectivity=8,
+      land_only=true,
+      min_pixels=2,
+    ).gain
+  assert_eq(
+    (
+      land.regions,
+      land.discarded_regions,
+      land.discarded_pixels,
+      land.water_excluded_pixels,
+    ),
+    (0, 2, 2, 1),
+  )
+}
+
+///|
 test "review sample rejects a forged transition total" {
   let purported : @lib.NdviTransitions = {
     cut_points: [0.0],
