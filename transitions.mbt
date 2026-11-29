@@ -1024,13 +1024,44 @@ pub fn ndvi_calibration_bounds(
   min_coverage~ : Double = 0.0,
   land_only~ : Bool = false,
 ) -> NdviCalibrationBounds raise AuditError {
+  ndvi_calibration_sweep(
+    before,
+    after,
+    threshold,
+    [margin],
+    screen_qa~,
+    min_coverage~,
+    land_only~,
+  )[0]
+}
+
+///|
+/// Reuse one pixel scan and one signed event ordering for a series of shared
+/// calibration tolerances. The closed ranges expand in tolerance order.
+/// Return rows in input order, preserving repeated tolerances.
+pub fn ndvi_calibration_sweep(
+  before : Chip,
+  after : Chip,
+  threshold : Double,
+  margins : Array[Double],
+  screen_qa~ : Bool = true,
+  min_coverage~ : Double = 0.0,
+  land_only~ : Bool = false,
+) -> Array[NdviCalibrationBounds] raise AuditError {
   validate_ndvi_cut_points([threshold])
-  if !(margin >= 0.0 && threshold - margin > -1.0 && threshold + margin < 1.0) {
-    raise Invalid(
-      "calibration margin must be nonnegative and keep the cutoff inside (-1, 1)",
-    )
+  if margins.is_empty() {
+    raise Invalid("calibration sweep requires at least one margin")
   }
-  let mut net = 0
+  let mut widest = 0.0
+  for margin in margins {
+    if !(margin >= 0.0 && threshold - margin > -1.0 && threshold + margin < 1.0) {
+      raise Invalid(
+        "calibration margin must be nonnegative and keep the cutoff inside (-1, 1)",
+      )
+    }
+    widest = widest.max(margin)
+  }
+  let mut baseline = 0
   let mut observed_net = 0
   let events : Array[(Double, Int32)] = []
   fn observe(value : Double, weight : Int32) -> Unit {
@@ -1038,10 +1069,10 @@ pub fn ndvi_calibration_bounds(
     if offset <= 0.0 {
       observed_net += weight
     }
-    if offset <= -margin {
-      net += weight
-    } else if offset <= margin {
-      events.push((value, weight))
+    if offset <= -widest {
+      baseline += weight
+    } else if offset <= widest {
+      events.push((offset, weight))
     }
   }
   let (_, valid, _, _) = visit_ndvi_pairs(
@@ -1055,28 +1086,99 @@ pub fn ndvi_calibration_bounds(
       observe(b, 1)
     },
   )
-  events.sort_by((a, b) => b.0.compare(a.0))
-  let mut minimum = net
-  let mut maximum = net
-  let mut first_zero_offset = if net == 0 { Some(0.0 - margin) } else { None }
-  for i, event in events {
-    net += event.1
-    if i + 1 < events.length() && event.0 == events[i + 1].0 {
-      continue
-    }
-    minimum = minimum.min(net)
-    maximum = maximum.max(net)
-    if net == 0 && first_zero_offset is None {
-      first_zero_offset = Some(threshold - event.0)
+  events.sort_by((a, b) => a.0.compare(b.0))
+  // One radius only needs the extrema across the already-clipped events.
+  // Multiple radii retain the states for later expansion.
+  let single = margins.length() == 1
+  let mut full_minimum = baseline
+  let mut full_maximum = baseline
+  let mut first_zero = if baseline == 0 { Some(0.0 - widest) } else { None }
+  let mut count = 0
+  let mut net = baseline
+  // Compact simultaneous offsets in place. Each stored entry contains the
+  // net state after all changes at its offset.
+  for i, (offset, weight) in events {
+    net += weight
+    if i + 1 == events.length() || offset != events[i + 1].0 {
+      if single {
+        full_minimum = full_minimum.min(net)
+        full_maximum = full_maximum.max(net)
+        if net == 0 && first_zero is None {
+          first_zero = Some(offset)
+        }
+      } else {
+        events[count] = (offset, net)
+        count += 1
+      }
     }
   }
-  {
+  if single {
+    return [
+      {
+        threshold,
+        margin: margins[0],
+        valid,
+        observed_net,
+        minimum: full_minimum,
+        maximum: full_maximum,
+        first_zero_offset: first_zero,
+      },
+    ]
+  }
+  let state_at = i => if i == 0 { baseline } else { events[i - 1].1 }
+  let mut left = 0
+  while left < count && events[left].0 <= 0.0 {
+    left += 1
+  }
+  let mut right = left
+  let mut minimum = observed_net
+  let mut maximum = observed_net
+  let mut zero = if observed_net == 0 { Some(left) } else { None }
+  let include_state = i => {
+    let state = state_at(i)
+    minimum = minimum.min(state)
+    maximum = maximum.max(state)
+    if state == 0 && zero.map(previous => i < previous).unwrap_or(true) {
+      zero = Some(i)
+    }
+  }
+  let ordered = Array::makei(margins.length(), i => i)
+  ordered.sort_by((a, b) => margins[a].compare(margins[b]))
+  let rows = Array::make(margins.length(), {
     threshold,
-    margin,
+    margin: 0.0,
     valid,
-    minimum,
     observed_net,
-    maximum,
-    first_zero_offset,
+    minimum: observed_net,
+    maximum: observed_net,
+    first_zero_offset: None,
+  })
+  for i in ordered {
+    let margin = margins[i]
+    // An event at the lower bound has already entered the range's first state.
+    while left > 0 && events[left - 1].0 > -margin {
+      left -= 1
+      include_state(left)
+    }
+    while right < count && events[right].0 <= margin {
+      right += 1
+      include_state(right)
+    }
+    rows[i] = {
+      threshold,
+      margin,
+      valid,
+      observed_net,
+      minimum,
+      maximum,
+      first_zero_offset: zero.map(index => {
+        if index == left {
+          0.0 - margin
+        } else {
+          events[index - 1].0
+        }
+      }),
+    }
   }
+  rows
 }

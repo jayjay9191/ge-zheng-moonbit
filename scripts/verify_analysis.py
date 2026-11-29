@@ -122,6 +122,50 @@ def reference_budget_boundary(pairs, threshold, budget):
     return None if lo == len(radii) else (radii[lo], reachable(radii[lo], False))
 
 
+def assert_calibration(row, pairs, threshold, radius):
+    low, nominal, high, zero = reference_calibration(pairs, threshold, radius)
+    assert row["valid"] == len(pairs)
+    assert (row["minimum"], row["observed_net"], row["maximum"]) == (low, nominal, high)
+    if zero is None:
+        assert row.get("first_zero_offset") is None
+    else:
+        assert abs(row["first_zero_offset"] - float(zero)) < 1e-12
+
+
+def verify_calibration_edges():
+    # A single cell has an upward crossing on [-11/17, 11/17).
+    edge = 11 / 17
+    below, above = nextafter(edge, 0.0), nextafter(edge, inf)
+    margins = [above, edge, 0.0, below, edge]
+    with TemporaryDirectory() as folder:
+        paths = [str(Path(folder) / name) for name in ("before.json", "after.json")]
+        before = dict(scene="calibration-edge-first", date="2024-01-01", epsg=32650,
+                      x=300000, y=3500000, width=1, height=1, cell=30,
+                      red=[20000], nir=[10000], qa=[0], saturation=[0])
+        after = dict(before, scene="calibration-edge-second", date="2024-01-17",
+                     red=[10000], nir=[20000])
+        for path, chip in zip(paths, (before, after), strict=True):
+            Path(path).write_text(json.dumps(chip), encoding="utf-8")
+        csv = ",".join(map(repr, margins))
+        for direction, pair in ((1, paths), (-1, paths[::-1])):
+            rows = run_pair(pair, "0", "--calibration-margins", csv, threshold="--transitions")["margins"]
+            assert [row["margin"] for row in rows] == margins
+            assert [row["observed_net"] for row in rows] == [direction] * len(margins)
+            assert [row.get("first_zero_offset") for row in rows] == [-above, edge, None, None, edge]
+            bounds = [(0, 1) if radius >= edge else (1, 1) for radius in margins]
+            if direction < 0:
+                bounds = [(-upper, -lower) for lower, upper in bounds]
+            assert [(row["minimum"], row["maximum"]) for row in rows] == bounds
+        invalid = (("0", "--calibration-margins"),
+                   ("0", "--calibration-margins", "0,-0.01"),
+                   ("0.5", "--calibration-margins", "0,0.5"),
+                   ("0,0.5", "--calibration-margins", "0"),
+                   ("0", "--calibration-margins", "0", "--calibration-margin", "0"))
+        for flags in invalid:
+            run_pair(paths, *flags, threshold="--transitions", success=False)
+    print("PASS batch calibration includes both closed bounds and distinguishes their adjacent Doubles")
+
+
 def region_reference(classes, width, code, connectivity, minimum):
     remaining = {divmod(i, width) for i, value in enumerate(classes) if value == code}
     pixels = len(remaining)
@@ -445,15 +489,17 @@ def main():
                     radius = Fraction(radius_text)
                     actual = run_pair(paths, "0.5", "--calibration-margin", radius_text, *flags, *extra,
                                       threshold="--transitions")
-                    low, nominal, high, zero = reference_calibration(pairs, bound_cut, radius)
-                    assert actual["valid"] == len(pairs)
-                    assert (actual["minimum"], actual["observed_net"], actual["maximum"]) == (low, nominal, high)
-                    if zero is None:
-                        assert actual.get("first_zero_offset") is None
-                    else:
-                        assert abs(actual["first_zero_offset"] - float(zero)) < 1e-12
+                    assert_calibration(actual, pairs, bound_cut, radius)
                     if not flags and not extra and radius:
-                        print(f"PASS {folder} common calibration +/- {radius_text}: {(low, nominal, high)}, zero={zero}")
+                        bounds = tuple(actual[key] for key in ("minimum", "observed_net", "maximum"))
+                        print(f"PASS {folder} common calibration +/- {radius_text}: {bounds}")
+                queries = ("0.04", "0.02", "0", "0.005", "0.02", "0.015")
+                batch = run_pair(paths, "0.5", "--calibration-margins", ",".join(queries),
+                                 *flags, *extra, threshold="--transitions")["margins"]
+                for row, query in zip(batch, queries, strict=True):
+                    assert row["margin"] == float(query)
+                    assert_calibration(row, pairs, bound_cut, Fraction(query))
+                assert batch[1] == batch[4]
                 for tolerance in ("0.01", "0.02"):
                     neutral = run_pair(paths, "0.5", "--margin", tolerance, *flags, *extra,
                                        threshold="--transitions")["neutralization"]
@@ -674,6 +720,7 @@ def main():
     verify_shifted()
     verify_decimal_cutoffs()
     verify_region_runs()
+    verify_calibration_edges()
     for flags in (("--sweep", "0"), ("--sweep", ""), ("--sweep", "2.01"),
                   ("--tiles", "0x2"), ("--tiles", "2"), ("--tiles",),
                   ("--tiles", "129x2"), ("--sweep", "--qa-impact"),

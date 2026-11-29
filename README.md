@@ -224,9 +224,19 @@ moon run cmd/main -- data/feidong/scene-1.json data/feidong/scene-2.json --trans
 
 ```powershell
 moon run cmd/main -- data/feidong/scene-1.json data/feidong/scene-2.json --transitions 0.5 --calibration-margin 0.02
+moon run cmd/main -- data/feidong/scene-1.json data/feidong/scene-2.json --transitions 0.5 --calibration-margins 0.04,0.02,0,0.02
 ```
 
 假设两期所有共同有效像元使用同一个加性 NDVI 偏移，检验固定分类阈值对系统偏移的敏感性。MoonBit 从原始数字量求 NDVI，比值相同的像元同时跨阈值，避免把跳过零误记为能达到零。肥东在 ±0.02 内始终为净减少 **295 到 363 个像元**。巢湖在相同条件下仍为净增加 **1,603 到 1,911 个像元**。独立 Python 参考以有理数逐个重算两期分布，在两处裁片、四种 QA/陆地配置及两个容差下核对 16 组结果。[USGS 比例系数](https://www.usgs.gov/faqs/how-do-i-use-a-scale-factor-landsat-level-2-science-products)
+
+源码中的 `--calibration-margins` 对所有容差共用一次像元扫描和一次事件排序。
+闭区间从小到大扩张，每个事件至多纳入一次，输出保留输入顺序和重复容差。
+下界恰好遇到事件时使用变化后的净值，上界事件也计入。复跑脚本用真实裁片和相邻 Double
+分别核对这两种端点。固定 128×128 栅格和 32 个查询的 Native 基准可用以下命令复跑。
+
+```sh
+moon bench --target native --package jayjay9191/ge-zheng-moonbit/review --file public_contract_test.mbt
+```
 
 ## 像元预算下的最小容差
 

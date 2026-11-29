@@ -29,7 +29,7 @@ fn main {
   let start = if args.length() > 2 && args[2] == "--" { 3 } else { 2 }
   if args.length() < start + 3 {
     println(
-      "Usage: moon run cmd/main -- <before.json> <after.json> <NDVI threshold | --shift-sweep <cuts> | --transitions <cuts> [--margin <NDVI tolerance> [--witness | --verify-witness <file>] | --margins <list> | --critical-margin | --calibration-margin <tolerance> | --pair-budget <count> | --pair-budgets <list>]] [--direct] [--min-coverage <fraction>] [--inspect <row> <column> | --summary | --sweep [0.10,0.15,0.20] | --qa-impact | --shift-stress [--include-diagonals] | --tiles 2x2 | --regions [4|8] [--min-region-pixels <pixels>] [--land-only]]",
+      "Usage: moon run cmd/main -- <before.json> <after.json> <NDVI threshold | --shift-sweep <cuts> | --transitions <cuts> [--margin <NDVI tolerance> [--witness | --verify-witness <file>] | --margins <list> | --critical-margin | --calibration-margin <tolerance> | --calibration-margins <list> | --pair-budget <count> | --pair-budgets <list>]] [--direct] [--min-coverage <fraction>] [--inspect <row> <column> | --summary | --sweep [0.10,0.15,0.20] | --qa-impact | --shift-stress [--include-diagonals] | --tiles 2x2 | --regions [4|8] [--min-region-pixels <pixels>] [--land-only]]",
     )
     @env.exit(2)
   }
@@ -69,6 +69,7 @@ fn main {
     let mut margins : Array[Double]? = None
     let mut critical_margin = false
     let mut calibration_margin : Double? = None
+    let mut calibration_margins : Array[Double]? = None
     let mut pair_budget : Int32? = None
     let mut pair_budgets : Array[Int32]? = None
     let mut witness = false
@@ -92,6 +93,15 @@ fn main {
             fail("--calibration-margin requires an NDVI tolerance")
           }
           calibration_margin = Some(@json.from_json(@json.parse(args[index])))
+        }
+        "--calibration-margins" => {
+          index += 1
+          if index >= args.length() {
+            fail(
+              "--calibration-margins requires comma-separated NDVI tolerances",
+            )
+          }
+          calibration_margins = Some(parse_thresholds(args[index]))
         }
         "--pair-budget" => {
           index += 1
@@ -245,7 +255,10 @@ fn main {
     if witness && verify_witness is Some(_) {
       fail("choose only one of --witness and --verify-witness")
     }
-    if calibration_margin is Some(_) &&
+    if calibration_margin is Some(_) && calibration_margins is Some(_) {
+      fail("choose only one of --calibration-margin and --calibration-margins")
+    }
+    if (calibration_margin is Some(_) || calibration_margins is Some(_)) &&
       (
         transition is None ||
         critical_margin ||
@@ -255,7 +268,7 @@ fn main {
         margins is Some(_)
       ) {
       fail(
-        "--calibration-margin requires --transitions and no other margin option",
+        "calibration bounds require --transitions and no other margin option",
       )
     }
     if pair_budget is Some(_) && pair_budgets is Some(_) {
@@ -315,7 +328,21 @@ fn main {
       return
     }
     if transition is Some(cuts) {
-      let response = if calibration_margin is Some(radius) {
+      let response = if calibration_margins is Some(radii) {
+        if cuts.length() != 1 {
+          fail("--calibration-margins requires one cut point")
+        }
+        let rows = @audit.ndvi_calibration_sweep(
+          before,
+          after,
+          cuts[0],
+          radii,
+          screen_qa=!direct,
+          min_coverage=minimum,
+          land_only~,
+        )
+        Json::object({ "margins": Json(rows) })
+      } else if calibration_margin is Some(radius) {
         if cuts.length() != 1 {
           fail("--calibration-margin requires one cut point")
         }

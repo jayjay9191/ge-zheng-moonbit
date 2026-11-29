@@ -459,6 +459,99 @@ test "review equal calibration events can jump across zero without reaching it" 
 }
 
 ///|
+test "shared calibration sweep samples the state at both closed radius endpoints" {
+  let (first, second) = review_threshold_pair()
+  let before = {
+    ..first,
+    width: 1,
+    red: [20000],
+    nir: [10000],
+    qa: [0],
+    saturation: [0],
+  }
+  let after = {
+    ..before,
+    scene: second.scene,
+    date: second.date,
+    red: [10000],
+    nir: [20000],
+  }
+  let edge = 11.0 / 17.0
+  let rows = @lib.ndvi_calibration_sweep(before, after, 0.0, [
+    0.7, edge, 0.0, 0.6, edge,
+  ])
+  assert_eq(rows.map(row => row.margin), [0.7, edge, 0.0, 0.6, edge])
+  assert_eq(rows.map(row => row.minimum), [0, 0, 1, 1, 0])
+  assert_true(
+    rows.all(row => row.valid == 1 && row.maximum == 1 && row.observed_net == 1),
+  )
+  assert_eq(rows.map(row => row.first_zero_offset), [
+    Some(-0.7),
+    Some(edge),
+    None,
+    None,
+    Some(edge),
+  ])
+  for row in rows {
+    let one = @lib.ndvi_calibration_bounds(before, after, 0.0, row.margin)
+    assert_eq(
+      (one.minimum, one.maximum, one.observed_net, one.first_zero_offset),
+      (row.minimum, row.maximum, row.observed_net, row.first_zero_offset),
+    )
+  }
+  let reversed = @lib.ndvi_calibration_sweep(after, before, 0.0, [0.6, edge])
+  assert_eq(reversed.map(row => (row.minimum, row.maximum)), [(-1, -1), (-1, 0)])
+  assert_true(
+    (Ok(@lib.ndvi_calibration_sweep(before, after, 0.0, [])) catch {
+      e => Err(e)
+    })
+    is Err(_),
+  )
+}
+
+///|
+fn calibration_benchmark_input() -> (@lib.Chip, @lib.Chip, Array[Double]) {
+  let (template, second) = review_threshold_pair()
+  let size = 128 * 128
+  let before = {
+    ..template,
+    width: 128,
+    height: 128,
+    red: Array::makei(size, i => 10000 + i * 53 % 9000),
+    nir: Array::makei(size, i => 18000 + i * 71 % 7000),
+    qa: Array::make(size, 0),
+    saturation: Array::make(size, 0),
+  }
+  let after = {
+    ..before,
+    scene: second.scene,
+    date: second.date,
+    nir: Array::makei(size, i => 18000 + i * 83 % 8000),
+  }
+  (before, after, Array::makei(32, i => i.to_double() * 0.005))
+}
+
+///|
+test "bench shared calibration with 32 separate queries" (it : @bench.T) {
+  let (before, after, radii) = calibration_benchmark_input()
+  it.bench(fn() {
+    it.keep(
+      radii.map(radius => {
+        try! @lib.ndvi_calibration_bounds(before, after, 0.35, radius)
+      }),
+    )
+  })
+}
+
+///|
+test "bench shared calibration with one 32-radius sweep" (it : @bench.T) {
+  let (before, after, radii) = calibration_benchmark_input()
+  it.bench(fn() {
+    it.keep(try! @lib.ndvi_calibration_sweep(before, after, 0.35, radii))
+  })
+}
+
+///|
 test "alignment stress keeps one valid population across all five offsets" {
   let before : @lib.Chip = {
     scene: "stress-before",
