@@ -33,7 +33,7 @@ v0.3.0 增加了对角偏移、面积上下界及一次扫描的多阈值曲线�
 在现有 MoonBit 工程中添加发布包。公开 API 见 [Mooncakes](https://mooncakes.io/docs/jayjay9191/ge-zheng-moonbit)。
 
 ```sh
-moon add jayjay9191/ge-zheng-moonbit@0.3.1
+moon add jayjay9191/ge-zheng-moonbit@0.3.2
 ```
 
 v0.3.1 统一 NDVI 临界裕量和见证的距离口径，支持 Float64 GeoTIFF 精度复跑，并固定 MoonBit 1.0 RC1 的 CI 构建。
