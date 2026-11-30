@@ -5,16 +5,15 @@
 
 [下载离线试用包](https://github.com/jayjay9191/ge-zheng-moonbit/releases/download/v0.3.5/gridproof-offline-v0.3.5.zip) · [安装与复跑](#安装与复跑) · [MoonBit 核心算法](alignment.mbt) · [GitHub CI](https://github.com/jayjay9191/ge-zheng-moonbit/actions/workflows/verify.yml)
 
-## 评审先看南京样例
+## 第一次复跑 · 一像元错位会改变结论吗
 
-在源码根目录运行下面的命令。固定阈值 0.15、启用 QA 后，九种取样共享 **10,160** 个有效像元。原位净变化为 **−485**，整图统一偏移的范围是 **−485 至 +32**，说明一像元错位足以改变这个样区的净变化方向。
+在源码根目录运行下面的命令。只用南京的两期裁片与同一套 QA，比较三个阈值下的原位净变化和九种整图统一偏移的净变化范围。
 
 ```sh
-moon run cmd/main -- data/nanjing/scene-1.json data/nanjing/scene-2.json --shift-sweep "0.15" --include-diagonals
 python scripts/verify_shift_stress.py --quick
 ```
 
-第一条命令输出 `directional_net`。第二条命令从原始整数波段用 Python 有理数独立复算，并核对临界值、相邻浮点阈值和重复阈值。净变化以像元计，只描述这个裁片与所测偏移下的 NDVI 分类。
+结果表给出 0.05、0.15、0.20 三档。**0.15** 这一行，原位净减 **485**，偏移范围为 **−485 至 +32**，说明净变化方向会随取样位置改变。脚本从原始整数波段独立复算，并核对相邻浮点和重复阈值。净变化以像元计，适用于该裁片和所测偏移。
 
 源码回归还用含云掩膜的合成裁片检查东西镜像，核对偏移结果互换、共同有效区和净值界限。CI 另建空白工程，从 Mooncakes 安装已发布的 0.3.5，在 Native、JavaScript 和 Wasm GC 上运行随包提供的公开接口测试。
 

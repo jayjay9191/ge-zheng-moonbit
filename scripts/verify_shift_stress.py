@@ -526,6 +526,13 @@ def main():
         for site in sites:
             verify_class_geotiff(SITES[site])
     verify_alignment_boundaries()
+    if args.quick:
+        print(f"\n{selected_site} · 原位与偏移 · QA 开启 · 九种取样 · 净变化像元")
+        print("阈值 | 原位净变化 | 整图统一偏移范围")
+        for cut in (0.05, 0.15, 0.20):
+            outcome = directions[cut]
+            print(f"{cut:.2f} | 原位 {outcome['aligned_net']:+d} | "
+                  f"{outcome['shared_minimum']:+d} 至 {outcome['shared_maximum']:+d}")
     if selected_site:
         return
     verify_cropped_pairs(args)
