@@ -11,6 +11,7 @@ from tempfile import TemporaryDirectory
 from source_manifest import load_pair
 
 ROOT = Path(__file__).resolve().parents[1]
+CLI = ("moon", "run", "cmd/main", "--")
 OFFSETS = [(0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)]
 DIAGONALS = [(dc, dr) for dc in (1, -1) for dr in (1, -1)]
 
@@ -61,7 +62,7 @@ def reference(a, b, cut, screen, offsets):
 
 
 def run(*args, ok=True):
-    result = subprocess.run(["moon", "run", "cmd/main", "--", *map(str, args)], cwd=ROOT,
+    result = subprocess.run([*CLI, *map(str, args)], cwd=ROOT,
                             capture_output=True, encoding="utf-8", timeout=60)
     assert result.returncode == (0 if ok else 2), result.stdout + result.stderr
     return json.loads(result.stdout) if ok else result.stdout
@@ -349,12 +350,19 @@ def verify_synthetic_pairs():
 
 
 def main():
+    global CLI
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--cli", type=Path, help="use a prebuilt JavaScript CLI with Node.js")
     parser.add_argument("--quick", action="store_true", help="verify the Nanjing nine-position QA case")
     parser.add_argument("--geotiff", action="store_true", help="also verify the exported raster through GDAL")
     args = parser.parse_args()
     if not __debug__:
         parser.error("enable Python assertions (remove -O or PYTHONOPTIMIZE)")
+    if args.cli is not None:
+        cli = args.cli.resolve()
+        if not cli.is_file():
+            parser.error(f"JavaScript CLI not found: {cli}")
+        CLI = ("node", str(cli))
     verify_source_manifest()
     folders = ("data/nanjing",) if args.quick else ("data", "data/feidong", "data/nanjing")
     for folder in folders:

@@ -31,6 +31,8 @@ jobs:
           moon build --release --target js
       - name: Verify clean build and both real Landsat cases
         run: python scripts/verify_local.py
+      - name: Verify the packaged Nanjing replay
+        run: python scripts/verify_shift_stress.py --quick --cli gezheng.js
       - name: Verify the public library on Native
         run: moon test review --target native
       - name: Verify the public library on Wasm GC

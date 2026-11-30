@@ -4,7 +4,7 @@ setlocal
 cd /d "%~dp0"
 where node >nul 2>nul
 if errorlevel 1 (
-  echo Requires Node.js 22.3 or later. The HTML report opens without Node.js.
+  echo Requires Node.js 24 or later. The HTML report opens without Node.js.
   pause
   exit /b 1
 )
@@ -30,6 +30,11 @@ if errorlevel 1 (
   exit /b 1
 )
 python -X utf8 scripts\render_land.py
+if errorlevel 1 (
+  pause
+  exit /b 1
+)
+python -X utf8 scripts\verify_shift_stress.py --quick --cli gezheng.js
 if errorlevel 1 (
   pause
   exit /b 1

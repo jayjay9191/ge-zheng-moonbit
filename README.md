@@ -3,20 +3,24 @@
 
 在计算植被指数变化前，先检查两期栅格是否落在同一网格，再剔除云、阴影、雪、饱和和无数据像元。输出共同有效率、阈值上下的变化面积、逐像元差值以及排除原因。首版面向北向、30 米、同一 WGS84 UTM 分区的 Landsat 8/9 Collection 2 Level-2 裁片。
 
-## 十一月验收复跑
+## 南京案例 · 十一月验收
 
-从源码仓库根目录运行，使用 `moonc v1.0.0-rc1` 或更新版、Node.js 24 和 Python 3.10+。
+Mooncakes 稳定版为 **0.3.2**。11 月 30 日验收快照补充了能改变净变化方向的南京案例。
+[下载离线验收包](https://github.com/jayjay9191/ge-zheng-moonbit/releases/download/v0.3.2/gridproof-review-2026-11-30.zip) · [0.3.2 发布说明](https://github.com/jayjay9191/ge-zheng-moonbit/releases/tag/v0.3.2)
+
+解压后进入包根目录。安装 Node.js 24 和 Python 3.10+ 即可用包内裁片和预编译 CLI 独立复算。
 
 ```sh
-python scripts/verify_shift_stress.py --quick
+python scripts/verify_shift_stress.py --quick --cli gezheng.js
 ```
 
-命令核对南京两期 Landsat 裁片的 SHA-256，在启用 QA 的九种取样位置上，
-用 Python 有理数逐像元对照 MoonBit。阈值 0.15 时，共同有效 **10,160** 个像元，
-**2,329** 个像元出现变化方向反转，变化面积上下界为 **1.0485–7.7409 km²**。
-同一个共同有效区还会核对多阈值结果和重复阈值。
-复跑从南京裁片选取实际差值，核对恰好等于阈值、相邻两个 Double 和重复阈值的分类统计。
-这个范围描述指定错位情景的敏感性。
+固定 QA 和 0.15 阈值后，九种取样共享 **10,160** 个有效像元。原位配对净减 **485** 个，
+统一偏移 `(dc=1, dr=-1)` 时净增 **32** 个。净值为达阈值的上升像元数减去下降像元数。
+脚本核对输入 SHA-256，并逐像元对照 Python 有理数、九种情景的净值、变化面积边界及临界阈值。
+[净变化结果表](#偏移能否改变净变化方向) · [数据清单](data/nanjing/sources.json)
+
+从当前源码复跑时，安装 `moonc v1.0.0-rc1` 或更新版，在仓库根目录运行
+`python scripts/verify_shift_stress.py --quick`。
 
 从 Landsat 整数 DN 推导 NDVI 的分子与分母，计算两期变化时先通分求差，最后一次除法舍入为 Double。
 公开测试用 NDVI 从 0.11 到 0.33 的合成栅格核对 ΔNDVI 恰好为 0.22 的分类，覆盖正反方向、相邻 Double 阈值、逐像元检查和九种取样的错位扫描。可运行 `moon test review --target native`。
@@ -27,7 +31,7 @@ python scripts/verify_shift_stress.py --quick
 
 v0.3.0 增加了对角偏移、面积上下界及一次扫描的多阈值曲线。
 去掉 `--quick` 可核对三地真实裁片，再用独立有理数实现复算 48 对固定种子的合成栅格，每对检查 5 个阈值，覆盖双向错位、云雪和饱和掩膜。安装 Rasterio 后加 `--geotiff` 回读栅格。
-[v0.3.0 发布记录](https://github.com/jayjay9191/ge-zheng-moonbit/releases/tag/v0.3.0) · [栅格验证](https://github.com/jayjay9191/ge-zheng-moonbit/actions/workflows/verify.yml) · [裁片来源](data/nanjing/sources.json) · [许可证](LICENSE)
+[栅格验证](https://github.com/jayjay9191/ge-zheng-moonbit/actions/workflows/verify.yml) · [许可证](LICENSE)
 
 ## 安装与复跑
 
@@ -69,7 +73,7 @@ GIS 工作流可用栅格计算器、掩膜和区域统计实现同样的分类�
 
 - 支持现有输入契约下的北向、30 米 Landsat 8/9 Collection 2 Level-2 裁片。两期须在同一 WGS84 UTM 分区，交叠网格须按整像元对齐。
 - 核心读取项目定义的裁片 JSON。标准源资产可通过 Python 预处理转成裁片。其他传感器、跨投影重采样和旋转栅格改正尚未覆盖。
-- 独立基线包含两个样区，每个样区两期。NDVI 分类只描述阈值上的变化，地类归因需要额外地面证据。
+- Python 独立基线覆盖三地两期裁片，ArcGIS Pro 对照覆盖肥东。NDVI 分类描述阈值上的变化，地类归因需要额外地面证据。
 
 ### 双样区运行基准
 
@@ -273,7 +277,7 @@ moon run cmd/main -- data/feidong/scene-1.json data/feidong/scene-2.json --trans
 
 将 `--witness` 输出中 `witness` 数组单独保存为 JSON。在相同裁片、阈值、容差和筛选配置下，用 `--verify-witness <JSON 文件>` 替换 `--witness`。MoonBit 使用 `Result` 返回验收结果。错误枚举分别保留重复坐标、无有效覆盖、越容差、净变化未归零及可以用更少像元对完成的证据。肥东 276 对见证经独立回查和验收，追加一个重复坐标会被拒绝。
 
-## v0.1.1：先复跑新增分析
+## 多阈值、QA 配对与分块复跑
 
 阈值扫描、QA 配对影响和分块统计均由 MoonBit 计算，Python 只做独立复核与渲染。
 在仓库根目录执行：
@@ -320,9 +324,8 @@ CI 对照完整网格验证坐标、类别和差值。
 输出的 `water_excluded_pixels` 可核对按水体排除的像元数。
 设计参考 [Rasterio 对栅格连通性的说明](https://github.com/rasterio/rasterio/blob/main/rasterio/features.py)。
 
-45 项 MoonBit 测试通过。公共分块接口在乘法与数组访问前
-验证窗口尺寸，拒绝超出 2048×2048 的构造输入。算法公式与更多参数见下文。
-源码版本为 0.1.1；Mooncakes 新包尚待登录后发布，下方离线发行包仍为旧版 0.1.0。
+公共分块接口在乘法与数组访问前验证窗口尺寸，拒绝超出 2048×2048 的构造输入。
+运行 `moon test` 可查看当前测试结果，算法公式与更多参数见下文。
 
 初审核对入口：[`sensitivity.mbt`](sensitivity.mbt) 做同源多阈值比较，
 [`impact.mbt`](impact.mbt) 做质检配对，[`tiles.mbt`](tiles.mbt) 做空间分块；
@@ -356,14 +359,14 @@ CI 对照完整网格验证坐标、类别和差值。
 
 三档阈值的六组结果均用独立分数实现逐像元复核。分类数量随阈值改变，共同有效覆盖保持不变。
 
-## 开始
+## 离线验收包
 
-[下载离线验收包](https://github.com/jayjay9191/ge-zheng-moonbit/releases/download/v0.1.0/gridproof-offline.zip)并解压，可以直接打开两份 HTML。包内附预编译的 `gezheng.js`、真实样例和复跑脚本。GitHub 源码检出可用 `python scripts/verify_local.py` 重新生成同一组产物。
+[下载离线验收包](https://github.com/jayjay9191/ge-zheng-moonbit/releases/download/v0.3.2/gridproof-review-2026-11-30.zip)并解压。包内有预编译的 `gezheng.js`、三地真实裁片、复跑脚本和源码提交记录（`SOURCE.txt`）。
 
 [GitHub Actions 自动验收](https://github.com/jayjay9191/ge-zheng-moonbit/actions/workflows/verify.yml)
 
 1. 双击 **格证-实测报告.html** 查看两期 NDVI、变化分类、三组验证和像元查询。可切换 0.10、0.15、0.20 三档阈值，也可以只看两期 QA 均未标水的区域。报告可以离线打开。
-2. 双击 **试跑.cmd** 重跑全部用例。需要 Node.js 22.3+ 与 Python 3.10+。样例已随包提供，复跑无须下载数据或安装第三方 Python 包。
+2. Windows 双击 **试跑.cmd**，可复算巢湖与肥东报告并检验南京错位案例。需要 Node.js 24 和 Python 3.10+。样例已随包提供，复跑无须下载数据或安装第三方 Python 包。
 3. 比较自备的同规格裁片，用编译产物执行：
 
 ```console
@@ -403,7 +406,7 @@ node gezheng.js data/scene-1.json data/scene-2.json 0.15
 
 ## 从新检出复跑
 
-安装 `moonc v1.0.0-rc1` 或更新版、Node.js 22.3+ 和 Python 3.10+。在仓库根目录运行 `python scripts/verify_local.py`。入口自动跑 MoonBit 测试、从源码构建 JS、核对肥东覆盖门槛和像元证据，再复算两地案例并重建两个离线报告。验收不需要联网或安装第三方 Python 包。已有 `gezheng.js` 的验收包可以直接用试跑.cmd。
+安装 `moonc v1.0.0-rc1` 或更新版、Node.js 24 和 Python 3.10+。在仓库根目录运行 `python scripts/verify_local.py`。入口自动跑 MoonBit 测试、从源码构建 JS、核对肥东覆盖门槛和像元证据，再复算两地案例并重建两个离线报告。验收不需要联网或安装第三方 Python 包。构建后可用同一份 `gezheng.js` 复跑[南京案例](#南京案例--十一月验收)。
 
 ## 许可与数据来源
 
@@ -461,7 +464,7 @@ python scripts/export_geotiff.py results/feidong/screened.json results/feidong/g
 ```
 
 在 **ArcGIS Pro 自带的 Python 环境**中从仓库根目录运行 `python scripts/verify_arcgis.py`。脚本将裁片的 B4、B5 和两组 QA 原值写入带地理参考的 GeoTIFF，用 ArcPy 读取后独立计算 NDVI，再对比 MoonBit 的逐像元分类与导出栅格。输出位于 `results/feidong/arcgis`，包括验证 JSON 和可加载到 GIS 的图层。第 10 行第 14 列因第一期标云被剔除，第 11 行第 43 列保留（ΔNDVI +0.180065）。
-# 三项原生分析（0.1.1）
+## 三项 MoonBit 分析的命令与输出
 
 对同一对芯片运行以下命令，分析由 MoonBit 完成。输出 JSON 可直接用于复核。
 
