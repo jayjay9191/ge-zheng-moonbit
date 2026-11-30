@@ -3,6 +3,19 @@
 
 在计算植被指数变化前，先检查两期栅格是否落在同一网格，再剔除云、阴影、雪、饱和和无数据像元。输出共同有效率、阈值上下的变化面积、逐像元差值以及排除原因。首版面向北向、30 米、同一 WGS84 UTM 分区的 Landsat 8/9 Collection 2 Level-2 裁片。
 
+[下载离线试用包](https://github.com/jayjay9191/ge-zheng-moonbit/releases/download/v0.3.4/gridproof-offline-v0.3.4.zip) · [安装与复跑](#安装与复跑) · [MoonBit 核心算法](alignment.mbt) · [GitHub CI](https://github.com/jayjay9191/ge-zheng-moonbit/actions/workflows/verify.yml)
+
+## 评审先看南京样例
+
+在源码根目录运行下面的命令。固定阈值 0.15、启用 QA 后，九种取样共享 **10,160** 个有效像元。原位净变化为 **−485**，整图统一偏移的范围是 **−485 至 +32**，说明一像元错位足以改变这个样区的净变化方向。
+
+```sh
+moon run cmd/main -- data/nanjing/scene-1.json data/nanjing/scene-2.json --shift-sweep "0.15" --include-diagonals
+python scripts/verify_shift_stress.py --quick
+```
+
+第一条命令输出 `directional_net`。第二条命令从原始整数波段用 Python 有理数独立复算，并核对临界值、相邻浮点阈值和重复阈值。净变化以像元计，只描述这个裁片与所测偏移下的 NDVI 分类。
+
 ## 南京与杭州 · 十一月验收
 
 Mooncakes 稳定版为 **0.3.4**。离线验收包包含巢湖、肥东、南京和杭州的裁片及多阈值净变化结果。
@@ -429,6 +442,8 @@ node gezheng.js data/scene-1.json data/scene-2.json 0.15
 python scripts/verify_shift_stress.py --cli gezheng.js
 node gezheng.js data/hangzhou/scene-1.json data/hangzhou/scene-2.json --shift-sweep "0.05,0.15,0.20,0.15" --include-diagonals
 ```
+
+从当前源码也可校对已解压的发布包。将 `--saved-sweeps` 指向包内 `sweeps` 目录即可逐字段比较四份已保存 JSON 和当前 CLI 的输出。
 
 ## 实测
 

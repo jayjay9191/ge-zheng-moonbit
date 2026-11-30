@@ -439,6 +439,8 @@ def main():
     parser.add_argument("--cli", type=Path, help="use a prebuilt JavaScript CLI with Node.js")
     parser.add_argument("--site", choices=SITES, help="verify only the selected Landsat site")
     parser.add_argument("--quick", action="store_true", help="verify nine-position QA (Nanjing by default)")
+    parser.add_argument("--saved-sweeps", type=Path, metavar="DIR",
+                        help="also compare the CLI output with named sweep JSON files from the offline bundle")
     parser.add_argument("--geotiff", action="store_true", help="also verify the exported raster through GDAL")
     args = parser.parse_args()
     if not __debug__:
@@ -450,9 +452,16 @@ def main():
         CLI = ("node", str(cli))
     verify_source_manifest()
     selected_site = args.site or ("nanjing" if args.quick else None)
-    folders = (SITES[selected_site],) if selected_site else tuple(SITES.values())
-    for folder in folders:
+    sites = (selected_site,) if selected_site else tuple(SITES)
+    for site in sites:
+        folder = SITES[site]
         paths, (a, b) = load_pair(ROOT, ROOT / folder / "sources.json")
+        if args.saved_sweeps is not None:
+            saved = json.loads((args.saved_sweeps / f"{site}.json").read_bytes())
+            cuts = ",".join(str(row["threshold"]) for row in saved["rows"])
+            actual = run(*paths, "--shift-sweep", cuts, "--include-diagonals")
+            assert actual == saved, f"{site}: offline sweep differs from CLI replay"
+            print(f"PASS {site} saved sweep: {len(saved['rows'])} rows match the CLI")
         if folder == SITES["hangzhou"]:
             verify_hangzhou_qa(paths, a, b)
         for screen in (True, False):
@@ -514,8 +523,8 @@ def main():
                 else:
                     axial_valid = valid
     if args.geotiff:
-        for folder in folders:
-            verify_class_geotiff(folder)
+        for site in sites:
+            verify_class_geotiff(SITES[site])
     verify_alignment_boundaries()
     if selected_site:
         return
