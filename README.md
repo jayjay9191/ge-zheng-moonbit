@@ -40,7 +40,7 @@ moon test review --target native --filter 'alignment boundary*'
 同一脚本用独立的逐像元广度优先搜索复核 32 组窄栅格、实心条带、孔洞和水体掩膜场景。
 
 v0.3.0 增加了对角偏移、面积上下界及一次扫描的多阈值曲线。
-去掉 `--quick` 可核对三地真实裁片，再用独立有理数实现复算 48 对固定种子的合成栅格，每对检查 5 个阈值，覆盖双向错位、云雪和饱和掩膜。安装 Rasterio 后加 `--geotiff` 回读栅格。
+去掉 `--quick` 可核对四地真实裁片，再用独立有理数实现复算 48 对固定种子的合成栅格，每对检查 5 个阈值，覆盖双向错位、云雪和饱和掩膜。安装 Rasterio 后加 `--geotiff` 回读栅格。[杭州钱塘江复跑](#杭州钱塘江样区)
 [栅格验证](https://github.com/jayjay9191/ge-zheng-moonbit/actions/workflows/verify.yml) · [许可证](LICENSE)
 
 ## 安装与复跑
@@ -83,7 +83,7 @@ GIS 工作流可用栅格计算器、掩膜和区域统计实现同样的分类�
 
 - 支持现有输入契约下的北向、30 米 Landsat 8/9 Collection 2 Level-2 裁片。两期须在同一 WGS84 UTM 分区，交叠网格须按整像元对齐。
 - 核心读取项目定义的裁片 JSON。标准源资产可通过 Python 预处理转成裁片。其他传感器、跨投影重采样和旋转栅格改正尚未覆盖。
-- Python 独立基线覆盖三地两期裁片，ArcGIS Pro 对照覆盖肥东。NDVI 分类描述阈值上的变化，地类归因需要额外地面证据。
+- Python 独立基线覆盖四地两期裁片，ArcGIS Pro 对照覆盖肥东。NDVI 分类描述阈值上的变化，地类归因需要额外地面证据。
 
 ### 双样区运行基准
 
@@ -110,8 +110,9 @@ python scripts/verify_shift_stress.py
 | 巢湖 | 13,772 | 1,720 | 9.4500–9.6579 km² |
 | 肥东 | 10,915 | 4,612 | 0.5715–1.9809 km² |
 | 南京 | 10,328 | 6,037 | 1.9917–3.6360 km² |
+| 杭州 | 13,325 | 6,374 | 2.3481–4.1202 km² |
 
-[南京新增样区](data/nanjing/sources.json)采用 Landsat 9 轨道 120/038 的 2024-05-13、2024-10-04 两期产品。裁片尺寸为 128×128，清单记录原始资产网址、像元窗口与 SHA-256。巢湖和肥东用原有裁片。三地分别以启用 QA 和直接算复跑，共六组。Python 有理数逐像元对照分类、变动数量和地理窗口。
+[南京样区](data/nanjing/sources.json)采用 Landsat 9 轨道 120/038 的 2024-05-13、2024-10-04 两期产品。各样区使用 128×128 裁片，清单记录原始资产网址、像元窗口与 SHA-256。四地在五种取样下分别启用和关闭 QA，共八组。Python 有理数逐像元对照分类、变动数量和地理窗口。
 
 `--shift-stress` 的 JSON 包含稳定性栅格。像元值 −1、0、1 表示五种配对一致为下降、阈值内或上升。2 表示偏移会改变分类，−2 表示无共同有效数据。保存为 UTF-8 JSON 后，使用 `python scripts/export_geotiff.py alignment.json output` 输出 GeoTIFF。安装 Rasterio 后用 `python scripts/verify_shift_stress.py --geotiff` 通过 GDAL 重新读回坐标、NoData、掩膜和每个像元。
 
@@ -129,6 +130,7 @@ python scripts/verify_shift_stress.py
 | 巢湖 | 9.4500–9.6579 km² | 8.7408–10.2861 km² | 46 |
 | 肥东 | 0.5715–1.9809 km² | 0.2016–4.3389 km² | 437 |
 | 南京 | 1.9917–3.6360 km² | 1.2348–6.5115 km² | 1,412 |
+| 杭州 | 2.3481–4.1202 km² | 1.2708–6.9876 km² | 1,075 |
 
 逐像元上下界允许各位置取不同偏移，因此范围更宽。两种范围均针对这五种
 假设取样和共同有效区。独立脚本用 Python 有理数重新计算掩膜与交并集，
@@ -149,9 +151,10 @@ python scripts/verify_shift_stress.py --geotiff
 | 巢湖 | 13,766 | 723 | 8.4015–10.5939 km² |
 | 肥东 | 10,915 | 1,672 | 0.1260–5.7735 km² |
 | 南京 | 10,160 | 1,654 | 1.0485–7.7409 km² |
+| 杭州 | 13,294 | 1,762 | 1.0521–8.3673 km² |
 
 比较时先固定九种取样均有效的像元，再统计在仅看水平、垂直和原位时分类一致，
-加入对角后分类不一致的像元。独立脚本复算三地、两种 QA 设置、两种偏移方式，
+加入对角后分类不一致的像元。独立脚本复算四地、两种 QA 设置、两种偏移方式，
 并通过 GDAL 验证 GeoTIFF 坐标、掩膜和像元值。对角取样在每个轴上偏移 30 米，
 直线距离约 42.4 米，属于压力测试设定。
 
@@ -172,6 +175,23 @@ python scripts/verify_shift_stress.py --geotiff
 的极值。两组边界均限定在本次测试的九种偏移内。
 运行 `python scripts/verify_shift_stress.py --quick` 即可用独立的有理数基准复算该案例。
 
+### 杭州钱塘江样区
+
+以 120.240°E、30.275°N 为中心，从 Landsat 8 Collection 2 Level-2 的 119/039
+轨道裁取 2024-05-14 和 2024-11-06 两景的 B4、B5、QA_PIXEL 与 QA_RADSAT。
+窗口保留原始 30 米像元。两景的 STAC 记录、原始波段 URL、窗口和裁片 SHA-256
+见[杭州数据清单](data/hangzhou/sources.json)。
+
+```sh
+python scripts/verify_shift_stress.py --site hangzhou
+```
+
+0.15 阈值下，原位 QA 筛选新增排除 **918** 个像元，达到阈值的像元从 **3,026** 个降到
+**2,690** 个。九种取样开启 QA 后，共同有效像元为 **13,294** 个。原位净增 **248** 个，
+统一偏移的净变化范围为 **−9 至 +465** 个。Python 从原始 DN 独立复算两种 QA 口径、
+五种和九种取样、重复阈值及临界值的相邻浮点数。安装 Rasterio 后追加 `--geotiff`，
+可用 GDAL 回读分类和掩膜。
+
 ### 一次扫描输出多阈值曲线
 
 ```sh
@@ -184,8 +204,8 @@ moon bench analysis_wbtest.mbt --target js
 累计。第二期只缓存三行 NDVI 和 QA 状态，供相邻像元重用。设有 P 个像元、S 个偏移和 T 个阈值，时间复杂度为
 O(P·(S + log T) + T·log T)。输出保留请求顺序和重复阈值，并包含等于阈值的像元。
 
-三地分别用两种 QA 设置和两种偏移方式复跑，共 **60 行**曲线结果逐项与 Python 有理数
-独立复算一致。另将南京两期分别裁小，验证行列偏移为正或为负时的 10 行边界结果。
+四地分别用两种 QA 设置和两种偏移方式复跑，共 **80 行**基础曲线结果逐项与 Python 有理数
+独立复算一致。南京和杭州另测临界阈值的相邻浮点数。将南京两期分别裁小，还会验证行列偏移为正或为负时的 10 行边界结果。
 在 Windows、Ryzen 9 8940HX、Node.js 24.19.0、MoonBit 0.1.20261117 上，
 南京九种偏移、25 个阈值的单进程基准，逐阈值调用平均 57.01 ms，批量方法平均 2.75 ms。
 测量排除读文件与启动，逐次调用同时生成稳定性栅格，批量接口输出面积摘要。这组数据
@@ -422,7 +442,7 @@ node gezheng.js data/scene-1.json data/scene-2.json 0.15
 
 项目代码采用 Apache-2.0。核心库使用 MoonBit 标准库。取数和 GeoTIFF 脚本使用 Rasterio、NumPy 与 Requests，依赖在运行环境中安装。[项目许可证](LICENSE) · [MoonBit 标准库许可证](https://github.com/moonbitlang/core/blob/main/LICENSE) · [Rasterio 许可证](https://github.com/rasterio/rasterio/blob/main/LICENSE.txt) · [NumPy 许可证](https://numpy.org/doc/stable/license.html) · [Requests 许可证](https://github.com/psf/requests/blob/main/LICENSE)
 
-Landsat 影像由 USGS 提供。巢湖、肥东和南京的清单记录了场景标识、原始资产、裁片窗口和 SHA-256。[巢湖](data/sources.json) · [肥东](data/feidong/sources.json) · [南京](data/nanjing/sources.json) · [USGS 数据使用与引用说明](https://www.usgs.gov/centers/eros/data-citation)
+Landsat 影像由 USGS 提供。各样区清单记录场景标识、原始资产、裁片窗口和 SHA-256。[巢湖](data/sources.json) · [肥东](data/feidong/sources.json) · [南京](data/nanjing/sources.json) · [杭州](data/hangzhou/sources.json) · [USGS 数据使用与引用说明](https://www.usgs.gov/centers/eros/data-citation)
 
 ## 实现与验证
 
@@ -452,7 +472,7 @@ CLI 可用 `--min-coverage 0.70` 设门槛。肥东样例的共同有效覆盖�
 
 使用已安装 requirements-fetch.txt 的 Python，运行 `python scripts/export_geotiff.py results/feidong/screened.json results/feidong/gis`。两张 GeoTIFF 保留共同网格坐标，排除像元写 NoData。分类层以原始阈值计算，为权威结果。码值 -1 表示下降，0 表示阈值内，1 表示上升。导出前核对差值、阈值、分类与 NoData 掩膜的一致性。
 
-默认的 Float32 差值层适用于现有 ArcGIS 流程，临界值会受到舍入影响。用 GDAL 从差值层独立复算阈值时，在导出命令末尾加 `--float64`，可保留原始 Double 差值和阈值元数据。完整验收脚本在三地真实裁片各选一个恰好等于阈值且受 Float32 舍入影响的像元，用 Float64 逐像元回读并复算分类。[GDAL GeoTIFF 数据类型](https://gdal.org/en/stable/drivers/raster/gtiff.html)
+默认的 Float32 差值层适用于现有 ArcGIS 流程，临界值会受到舍入影响。用 GDAL 从差值层独立复算阈值时，在导出命令末尾加 `--float64`，可保留原始 Double 差值和阈值元数据。完整验收脚本在四地真实裁片各选一个恰好等于阈值且受 Float32 舍入影响的像元，用 Float64 逐像元回读并复算分类。[GDAL GeoTIFF 数据类型](https://gdal.org/en/stable/drivers/raster/gtiff.html)
 
 ### 分析本地 Landsat 裁片
 

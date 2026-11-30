@@ -12,6 +12,12 @@ from source_manifest import load_pair
 
 ROOT = Path(__file__).resolve().parents[1]
 CLI = ("moon", "run", "cmd/main", "--")
+SITES = {
+    "chaohu": "data",
+    "feidong": "data/feidong",
+    "nanjing": "data/nanjing",
+    "hangzhou": "data/hangzhou",
+}
 OFFSETS = [(0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)]
 DIAGONALS = [(dc, dr) for dc in (1, -1) for dr in (1, -1)]
 
@@ -269,7 +275,7 @@ def verify_sweep(paths, a, b, screen, offsets, flags, *, boundary=False):
                 bounds["opposite_direction"]) == reference_counts[cut], (cut, row)
     if boundary:
         assert reference_counts[pivot][1] > reference_counts[following][1]
-        print(f"PASS Nanjing sweep: cutoff {pivot!r}, both adjacent Doubles and repeated cutoff")
+        print(f"PASS {b['scene']} sweep: cutoff {pivot!r}, both adjacent Doubles and repeated cutoff")
 
 
 def verify_direction(actual, scans):
@@ -285,6 +291,29 @@ def verify_direction(actual, scans):
     assert actual["directional_net"] == expected
     assert expected["pixelwise_minimum"] <= min(nets) <= max(nets) <= expected["pixelwise_maximum"]
     return expected
+
+
+def verify_hangzhou_qa(paths, a, b):
+    for field in ("epsg", "x", "y", "cell", "width", "height"):
+        assert a[field] == b[field], field
+    count = a["width"] * a["height"]
+    impact = run(*paths, 0.15, "--qa-impact")
+    for screen, label in ((False, "unscreened"), (True, "screened")):
+        codes = []
+        for index in range(count):
+            first, second = ndvi(a, index, screen), ndvi(b, index, screen)
+            if first is not None and second is not None:
+                delta = float(second - first)
+                codes.append(int(delta >= 0.15) - int(delta <= -0.15))
+        assert impact[label] == dict(
+            valid=len(codes), excluded=count - len(codes), gain=codes.count(1),
+            loss=codes.count(-1), stable=codes.count(0))
+    direct, screened = impact["unscreened"], impact["screened"]
+    qa_removed = direct["valid"] - screened["valid"]
+    changes_removed = direct["gain"] + direct["loss"] - screened["gain"] - screened["loss"]
+    assert impact["qa_added_exclusions"] == qa_removed == 918
+    assert impact["changed_removed"] == changes_removed == 336
+    print(f"PASS Hangzhou independent QA impact: {qa_removed} extra exclusions, {changes_removed} fewer changes")
 
 
 def verify_cropped_pairs(args):
@@ -398,7 +427,8 @@ def main():
     global CLI
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--cli", type=Path, help="use a prebuilt JavaScript CLI with Node.js")
-    parser.add_argument("--quick", action="store_true", help="verify the Nanjing nine-position QA case")
+    parser.add_argument("--site", choices=SITES, help="verify only the selected Landsat site")
+    parser.add_argument("--quick", action="store_true", help="verify nine-position QA (Nanjing by default)")
     parser.add_argument("--geotiff", action="store_true", help="also verify the exported raster through GDAL")
     args = parser.parse_args()
     if not __debug__:
@@ -409,9 +439,12 @@ def main():
             parser.error(f"JavaScript CLI not found: {cli}")
         CLI = ("node", str(cli))
     verify_source_manifest()
-    folders = ("data/nanjing",) if args.quick else ("data", "data/feidong", "data/nanjing")
+    selected_site = args.site or ("nanjing" if args.quick else None)
+    folders = (SITES[selected_site],) if selected_site else tuple(SITES.values())
     for folder in folders:
         paths, (a, b) = load_pair(ROOT, ROOT / folder / "sources.json")
+        if folder == SITES["hangzhou"]:
+            verify_hangzhou_qa(paths, a, b)
         for screen in (True, False):
             for diagonals in (False, True):
                 if args.quick and not (screen and diagonals):
@@ -427,8 +460,8 @@ def main():
                     verify_geotiff(actual, a, b, xs, ys, codes)
                 valid = len(scans[0])
                 assert actual["valid"] == valid
-                verify_sweep(paths, a, b, screen, offsets, flags,
-                             boundary=folder == "data/nanjing" and screen and diagonals)
+                verify_sweep(paths, a, b, screen, offsets, flags, boundary=(
+                    folder in (SITES["nanjing"], SITES["hangzhou"]) and screen and diagonals))
                 assert actual["width"] == len(xs) and actual["height"] == len(ys)
                 assert actual["x"] == a["x"] + xs.start * 30
                 assert actual["y"] == a["y"] - ys.start * 30
@@ -451,6 +484,10 @@ def main():
                         bounds["opposite_direction"]) == (lower, upper, flips)
                 assert lower <= min(areas) <= max(areas) <= upper
                 expected_net = verify_direction(actual, scans)
+                if folder == SITES["hangzhou"] and screen and diagonals:
+                    assert valid == 13294
+                    assert (expected_net["aligned_net"], expected_net["shared_minimum"],
+                            expected_net["shared_maximum"]) == (248, -9, 465)
                 print(f"{folder} QA={screen} offsets={len(offsets)}: {valid} valid, "
                       f"{codes.count(2)} unstable, pixelwise bounds {lower}..{upper} m^2, {flips} sign flips")
                 print(f"  signed net pixels: {expected_net}")
@@ -466,7 +503,7 @@ def main():
         for folder in folders:
             verify_class_geotiff(folder)
     verify_alignment_boundaries()
-    if args.quick:
+    if selected_site:
         return
     verify_cropped_pairs(args)
     verify_synthetic_pairs()
