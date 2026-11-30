@@ -1,8 +1,15 @@
 {
+  "schema": 1,
+  "site": "feidong",
   "arcgis_pro": "3.7.1",
+  "threshold": 0.15,
   "shape": [
     128,
     128
+  ],
+  "origin": [
+    548205,
+    3529185
   ],
   "epsg": 32650,
   "cell_m": 30,
@@ -10,6 +17,11 @@
     "LC09_L2SP_121038_20240909_02_T1",
     "LC09_L2SP_121038_20240925_02_T1"
   ],
+  "source_sha256": [
+    "cb8c9de10118a3ba50036b1197cfdf738bfa7cfa8f875d6511a93f0840c13103",
+    "3b744d1f69865d9c219075c42eccd42831b24349788fd58041ce3f1c306b899a"
+  ],
+  "pixel_encoding": "row-major uint8: 0 nodata, 1 loss, 2 stable, 3 gain; zlib + base64",
   "direct": {
     "valid": 16377,
     "gain": 2058,
@@ -17,7 +29,9 @@
     "stable": 13346,
     "gain_m2": 1852200,
     "loss_m2": 875700,
-    "max_delta_error": 0.0
+    "max_delta_error": 6.175615574477433e-16,
+    "classes_sha256": "b014bd956aca071a4294f31bfd8d22be110c50ffb32a98f9ce34b5c8672ea4cf",
+    "classes_zlib_base64": "eJzVm9uW6yAIQAf9/38+M1GRqxJD2nV4mKbGsEERL+nUSqQAQBnXtfyUX/m7vi6IkCe0/Omg9YwqpqrGFwXtQ/LnYxJdgBjgmkgeCPGpjlnoKef8tfuMbzSIxFQhC3yAXgqrKpVrjHtDqhzqhGU+vwy+ZQXiC+15Cz9bPsYf1U3nWDfoJrA0waxVnMaHosz40wUenMJmLzV3KkFKI8B11+LDsvfR2dE9rS29RrhuenR2Z/T/qvU5A0sU2weuLCi1QLHwBX7YGKrTUHtwAX7csMRv+3634oiqzQgcBBIP/HMhzP3lkGsNQSpiKQm9XbwtxcQPMhnuvbz1VX+UuUvw27RH+WboATYB5aPFLfodt+EO32n+roMOd2Zyt0Pwgfwt6tossSJPx5atoyWhs253+QXTSqAVYcd3PCGhYvg9+JFunOF3gw+izsRvm152T1/y+NXX6oQB+wd4fMCQYQipNSoHDCie51aRyR9WMBMj4XwzW44FIuZaCS88Y2xbIDJ6SLKZo37iC8OTFV1sMMf4XYYy6n/hBlBqCt4wiDVaDz627iVD+R7/vrVApj8ootevZeCNBBkcBIJfZxeIRHJds2laPBzgO1g+3Jv/NI9UDNlupg7187kDFzvXFDBAMpFC29C6/KCoNtFTPvQ/I+tAxYVbUwDa2WcTp7QRY2D6T9fZfJIA/JOCFgPuz//eGLbMDUKGDTzV8ZRn9j3J2An8ykXO0D0yyCJt0J/z+TSjUv60gnY/sh+v3ZA/rjneS77WnHlEx72YxgtLePA/4+McbKJFGFTBRhXnBoBoVs0UdhAq0XLuv8MXxsyusLXc3CYzPv02xps+vOMBYPDLiQnA+STSwDzC8bQkZj9sAh0GLdbE+SmM1UpkRRAzwZVffT9y/UgWjxvN0QjVjqPMiajnKpoVH0/BdMthNkQL0FZJZqUE/rRCJ+FG+hmrwiKz4vMMLMX0H9ckFSa8zijMkvUp2oyPUVDoCi1DLHylx3Xtz2Voiey1E/B8FzS2jpGDhjvkNR/XpMTSg33W1gobfyU62hZ6a5KLF8cplSYGtjxdr5FP+eo8ycpLBTckeWEwPbs+QbQFWoShB/QsN9WAcqV9d22WPfAJH7+Iwwjd/iXLBiCzEL/hv9M5BRmF/ku1ZtJ9vqPQLnb4V/d7m6P83GMcbUjfaVpInnZtvvYZZ8D04DccEl6z9yzZeEN0q3fyc/i+99j2Lw88+Bt0/6T+zyffbnvCn6dhLzO38kKyvwNPH+4bHv2yfUP2svjnDJ8x69v8hXyV/2XvE47/nuM/yeeseQD8Hfm8/4YJqiD5OGBTpF/HvNce64O26pR/RV7HbwBfi0o8lMtWvHPY5Du7nSSTFjrHC/0c3QE11mvRBLyT4rTid8a9hb+1g00xQRSYSfajaS8K+/bizJuMPmTVanp+t2nG8F9NxnsDgiaavwgZP2gKDF333oJPb2lI1rvpBP7h29HNc/y+UTmpATYChjHSgFnvJRtMJ5n/B60QeQAX/3v8SzM+4AsAH383DIB97Crbszzt+p4Kwvx70s/nTT65CHpzaIQ6GlP8BGl9HcJ3G8qDn2f4Rvw3grYmB59Qtz8XPcQvf3NCNhy7H5ae0WNSAwY8FdBxP1Jf7J8LnsGNCWZ+3/d9zhbosZKuKuExc7J/l891nG9Hpgn3QtZTHxj689EXxqHm64XoKB7TOlu4PuUfPPPmYiBqwrYgdGuKboflY3fct48e+Kr6xqu5Z6kEn8aUpH4UtNVwFnVjIUu+WvyA6qPwMzdToPlvibWMb+vL/mb4H+PDhDA="
   },
   "screened": {
     "valid": 11257,
@@ -26,18 +40,20 @@
     "stable": 10594,
     "gain_m2": 77400,
     "loss_m2": 519300,
-    "max_delta_error": 0.0
-  },
-  "masked_cloud": {
-    "row": 10,
-    "column": 14,
-    "before_qa": 22280,
-    "screened_delta": null
+    "max_delta_error": 6.175615574477433e-16,
+    "classes_sha256": "79d1a377e1762e059676499f3ab289e214f4aefaaaa2842e26b7c772fc566ee7",
+    "classes_zlib_base64": "eJztm1l2wyAMRS3Y/56beMAMEmgC2nOqjzYhRvdJZnZyHEwLgfzgtlQC1BWBdMLhE5XHnpfwB1XN/KPHH9acyx/XPA1gBp9TcSc/hLn5l9B/H5/vU6W+xtceBB7jp3ZUczG+KKIYo+Byb/439o+AXfF/0V+zx58x0fZI4C++Q/57+Wh8vHzG5SgfGmBVIo7BNfrurB2lNSoBHTnA8BYiLoDDrwdLEk97I/IV2V2Q4+038gsaIsCX31urPpfkr8FjEVA4HF8HKRPgHj/HsgQIhmA/fmlz+cSgY+VzFWBjTlWk5H+2ZQivLiPGPB9+IwDaorGp+V+T40J9A0z8XIEmeCc+pD/LBVyRw81XabDy4TZDDvQiXvpG/t0AVP3Pyk8JsNAtw7CRD9coqcZfLvQCQLYTQfAhJUEVv56fewFt44d7jrLzg0YCGPivWUcfK/9cDaD3n6/JxmcNP+MWasuBaQQ6BdqSgK7JRLabbxRg5xtbgJ1vEuGE38tXz4bb4/fCK/nA2W/O4wOwNnyz+Ofg68T3eDSxmG+c/pNdC6kF0aNy0xSae7bxibTgxfgUPiX+jtUi/vlL8Y1NxY8XjeMzWhO/iz7H033p382/bTNe/ljNz4rmsTruVg15zmDffP0Ffse28jdHbz7+88Cv5Jes9wB4j62PH5HQFLgqQlzV96Dh+9HHYrKySJRvsen4AWBbq4yz+KOAUT6x23GS1PF5dgOvvsBx0/ZDl5tADHHIF6KmtDgML9nB+kioCtBBdumwx4XtXpxRk5HnefUIT52DWFIz3Aw83b83GY8FUFdUmxH0GyHfhRGz65Kf8fhIEnyeTVNaDwlf+XS0V2/MzxWo+F3j8EPB9xVR8mEcvyILvQqM+Gu8XwKO2vrtT75JgOLfEN/jp5dus1OL7/CzFzz8+CqMHxh8BwPiMTX18OVZgHn2PZy/zkT0FLhf7+NnHxUiM8Svhj/3/ofry8SOjMYgpDMW4v7zmoESXiwixXynLdD7DuHzO6FSTF5tB78wCz9JkD2ups/inxKy5lt1wiD0foWNgrzHEM+0nrclq6T3p2z8Oo6LgZDwsvFHsiUZSD0IfreaJHz86CGtqik+6c6U+1T7GZIOOV/X6p6FbPYW43POqTTND91MgSJ+pWHL+OJn0D/Rz1YI"
   },
   "retained_gain": {
     "row": 11,
     "column": 43,
     "before_qa": 21824,
     "screened_delta": 0.18006536778301918
+  },
+  "masked_cloud": {
+    "row": 10,
+    "column": 14,
+    "before_qa": 22280,
+    "screened_delta": null
   }
 }

@@ -1,0 +1,59 @@
+{
+  "schema": 1,
+  "site": "chaohu",
+  "arcgis_pro": "3.7.1",
+  "threshold": 0.15,
+  "shape": [
+    128,
+    128
+  ],
+  "origin": [
+    539325,
+    3499785
+  ],
+  "epsg": 32650,
+  "cell_m": 30,
+  "scenes": [
+    "LC09_L2SP_121038_20240418_02_T1",
+    "LC09_L2SP_121038_20241011_02_T1"
+  ],
+  "source_sha256": [
+    "aaa7485b71a8e9a01d696c2746769f9b7a093bf21d5157e71f7f68d1a9503bd6",
+    "479f850c497f1e8140f05fd856f8ec4d89d1e004cf4d1016ab7361f043321cb7"
+  ],
+  "pixel_encoding": "row-major uint8: 0 nodata, 1 loss, 2 stable, 3 gain; zlib + base64",
+  "direct": {
+    "valid": 16384,
+    "gain": 10981,
+    "loss": 258,
+    "stable": 5145,
+    "gain_m2": 9882900,
+    "loss_m2": 232200,
+    "max_delta_error": 7.077671781985373e-16,
+    "classes_sha256": "3b25a9e4dfada09dcaeddc667f99b6aeaa399afbb6073ad6ca18a20e8f5c2b01",
+    "classes_zlib_base64": "eJzlm4tyhCAMRYfw///cqYrmTcCAnSnT7m41cG7CK1q3VoB6FGgf3hfQSilFOfprfVTJ5FsCAMSZxkfvCyXI46RKqgaDX23+Unw5+r/DX4c/ul8RsJGvdcgyvtIB5ww4qRv4VeDpp9OA16l1VJPqhBP+Zxmq6oAf5OtRVPiy/8d9tfhPkxIsOyCTb/P6hfLhaTJBgDrbFGOtxUX+l/aTyR8QcMD5MFTbW8S/vCcK3rofF1DKuQUVkogMwuYFlIt//F7ZTg4/JqDxsetJ/JAChZ8U/5CAB06Nk/hdAdx5hz+lqR8AzfXVKTfhC6NUvplwyzP4yFI+PkfWnBV8zU90Kj7+1vDVDCg5//T5vyF4TMpyvjyj5oBug0kCgPArfs0VYKytgIjnpypscviqAOD8aPynytd8IQBe8SckpvKnihp/rSziUwVf8PGVqdMBO/jwDb/+BT6DTfGnRSqwnf5rG/JevhSwj3/fzXUDsI5fFeLW+HPUf+PfIuqH/Mr4G8cf0fBn+Jv+//CX+BT2//j8WuMTvqJnhj97c0gKgmNhmGnufdkcf0fAaszz+gH/oYj/s+3lC862+FtzfdP4w3RC286vZBw68c9VRQMgjxs1lgjo8O8w5cE5v22BWvy1UeK1O8UXh6b50SJhXBA6frytoqs3Y960PcjXJO28/tXwFj9LmGDhv4vHT1JA+UROUfmPyhS+6G4mQFoH74zP8KWetiDoajM08MZUAp0cL/NjWoc3REbAzSfm1p4RFKDlOkJOGwCi+jNIJkehX6fHZzcMTh1OcyoiiAc5/u/60S4wHAjhMR+5CWyaBrqAGIGVRQAv2H8zQ44IADSB7p28RzfCj8yNllRrTNFGrsTz9Z9NwrFrBLK6NBU+X1//m3G14mgJEKsrb1Hgnf0PVanqWMJ2SLKb243xWySDe3GTSvhiJnN8cKno49uQYxSP32l5iG5zfPc7PeuYiKlzmMbpFp9fJsdyQSfQFv4YfbG5repk7DifPIjmuYTXFEUUkzgUe/wMckdC36wGfG/AUkb4cPV/d5uHYADK8xwkQPT+oyYA2KVqhF9uesB/vnoqoXkOBzy/nOcPAobcN/hk2w9KKNfXAEr8+SfTsLPB6AG44QPprWGJ98aY89c8QB0Q5/vrcJTPS4jvbcFR/5VHz+J8V1p717/gYuJTn/+t/QjoAcjlq484Gvxe/jMlYLgk8kcFIP9zZPRp9x9tJ0j13xPARsb1RYTc+PsKGP/6NkoyfyAJ6mfgC/nPNpw8BMYz8K8icJdcfK3hTNi9A/xKwXfOL+OPKE3jg/oxU0D1ri+d22NZAlrbn01Co/4uAT8bjank"
+  },
+  "screened": {
+    "valid": 14224,
+    "gain": 10703,
+    "loss": 94,
+    "stable": 3427,
+    "gain_m2": 9632700,
+    "loss_m2": 84600,
+    "max_delta_error": 7.077671781985373e-16,
+    "classes_sha256": "c0c1551cc479ece532ba97c58b515a61f8b316bd0803b146d93fc4d9c97bf155",
+    "classes_zlib_base64": "eJzNmgmS4yAMRTHc/849sVm1IRmBh6ruJGDrfQmxOUkpxnSXWN6slwhKyAXWP8gbGz35nIAYUUvhd697JFQaqmm3uGpAMcg0nr8Vf/0rRAD8gDL+JyASAg7yuYw4pOC6Q5CpB/gJ4cd3zwXwnpSsmkgnhPDXIPRjf7jViifuIPi4/+2+cvxmEoNxB3jyed68jPzYTDoIIEcbcXEzFJAQX//D9YxBjo8D4SzghsM0JO1t4mfvBwWr7usFXNezBD3/eb656PAh8++/vNvx4esEFH7vuhNfpYDgO8VfJaDBx4ud+FMB0HmBH4i6ZX7e/gE0zd8iIFB7P8/9B0ltLWHkCvH34/dt2/lYwdAU1Pm3h/8TsJkvnK3iI+Bql1wS/9UIkI42mUntwST+2loI60sPpP7/xKBRADO3Zn5rqVsxbz4poHsAoIv/UvmajwTE9gQGSVBYWxDgwX9VmPgf448KvuD3J9OeH87zh/4HAjby0//Az2WJ/1qkQsBb0ysCzvHTh/z6NPcr/4v9T/kf9v/X/CoiCQNwNz99zc8auA74hB+s/JfngYEPBIRnO7xm2IIf+OFk/Cl+UXCCT8T/PP/3GrAEs6mX/OcN4NuevywOAkLAqfh/xi/7T0bAbn6b5SrnG37HORx/vNYfzb+ejhQcmH8G5ytN5PuqGgPQ1wdm/nWelokMYPg1TJI58yQ4pmA+EVDfv8Msmdl9xe+rwlu+KQY4/A+87X+6+vtlatLAJ3q/flwdf5p7ieRr/LPzD3Rf9H/LF4Og4veFOM93UjDyBzkXGf+m8h2wba6wACAh/yAKyFU+GX/Dh59DnRAScbWogR2DPB8TQqvsryb3DcoSOf7oYV0Bc2Xqm7k1Q1UgH+RyHPgBWe+S5FUWBsxH9js+cRUOgKABNU34cc5P3UOreRfANiO+/einuRnhTCHg+1tGPiGjS3wiSxipKgE8f0xDgU+YLHkwxeOtJRVgCt/zwSCk9kiCgPyywB+dr7do6Kke9RC/FBovbWWa97KGuqmTBTQJOn4e+9qf6RSpAj/Y+foMyNeJ/KzAylfQ2/Uy/5ag4yc5AfsjdSrZmhT8IPNH3jMOZcd/VupwmeNHLbLpFgZc2bkfUp0vdNhLwa8LAt0JQ/zboml0fzayI4dHarTp19Bzw2UeJicgdHZOJvwVwRMBSQYWEMFRVZv8wH2eD0/GRGhatTn6uvj3xonKYdm3Z98SH4boBV9//mUE9GujOf5mvjwPb+VLS/CK/7P5RyetvAaez7X4PugLH/Pt/r/7qS0vgOdzTY58ev6dTI35zm382cLoAq4CWHq8KLg3H3+9FY/6L/AZvOsI/JVI0gX+5S2ALrz/7hGw8n3xKUVCAod37/9HgRrvnP8b+ZY4ufEj+dYuQOTzKdDv7y14JED2f/6IxVzUfG5X6SuA5/8BXumYkg=="
+  },
+  "retained_gain": {
+    "row": 1,
+    "column": 1,
+    "before_qa": 21952,
+    "screened_delta": 0.4722271851262232
+  },
+  "masked_cloud": {
+    "row": 2,
+    "column": 106,
+    "before_qa": 22280,
+    "screened_delta": null
+  }
+}

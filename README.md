@@ -3,6 +3,10 @@
 
 在计算植被指数变化前，先检查两期栅格是否落在同一网格，再剔除云、阴影、雪、饱和和无数据像元。输出共同有效率、阈值上下的变化面积、逐像元差值以及排除原因。首版面向北向、30 米、同一 WGS84 UTM 分区的 Landsat 8/9 Collection 2 Level-2 裁片。
 
+- **200 项手写测试**，另有 4 项基准测试。库接口用例覆盖裁片、QA、浮点临界和空间偏移。
+- **4 地、每地 2 期 Landsat 裁片**。四地有 Python 独立复跑。巢湖、肥东、南京的 ArcGIS Pro 基线覆盖两种 QA 模式，98,304 个分类像元已在 CI 流程中逐个对照。
+- [一分钟演示](docs/feidong-60s.mp4) · [Mooncakes 0.3.6](https://mooncakes.io/docs/jayjay9191/ge-zheng-moonbit) · [自动复跑](#第一次复跑--一像元错位会改变结论吗)
+
 [下载离线试用包](https://github.com/jayjay9191/ge-zheng-moonbit/releases/download/v0.3.6/gridproof-offline-v0.3.6.zip) · [安装与复跑](#安装与复跑) · [MoonBit 核心算法](alignment.mbt) · [GitHub CI](https://github.com/jayjay9191/ge-zheng-moonbit/actions/workflows/verify.yml)
 
 ## 第一次复跑 · 一像元错位会改变结论吗
@@ -37,7 +41,7 @@ python scripts/verify_shift_stress.py --site hangzhou --cli gezheng.js --saved-s
 从当前源码复跑时，安装 `moonc v1.0.0-rc1` 或更新版，在仓库根目录运行
 `python scripts/verify_shift_stress.py --quick`。
 
-源码中的 200 个手写 MoonBit 测试覆盖裁片输入、QA 位掩膜、阈值精度、空间索引、NDVI 转移和偏移净变化。使用 `moon test --target js` 运行全套，用 `moon test review --target native` 或 `moon test review --target wasm-gc` 运行 155 个外部接口测试。以下命令可单独运行三个偏移边界测试。
+源码中的 200 个手写 MoonBit 测试覆盖裁片输入、QA 位掩膜、阈值精度、空间索引、NDVI 转移和偏移净变化。JavaScript 运行全部 200 项。Native 和 Wasm GC 各运行 166 项，使用 JavaScript 文件接口的测试在 JavaScript 目标执行。以下命令可单独运行三个偏移边界测试。
 
 ```sh
 moon test review --target native --filter 'alignment boundary*'
@@ -109,7 +113,7 @@ GIS 工作流可用栅格计算器、掩膜和区域统计实现同样的分类�
 
 - 支持现有输入契约下的北向、30 米 Landsat 8/9 Collection 2 Level-2 裁片。两期须在同一 WGS84 UTM 分区，交叠网格须按整像元对齐。
 - 核心读取项目定义的裁片 JSON。标准源资产可通过 Python 预处理转成裁片。其他传感器、跨投影重采样和旋转栅格改正尚未覆盖。
-- Python 独立基线覆盖四地两期裁片。ArcGIS Pro 3.7.1 对照覆盖肥东和南京的原位配对。南京在 0.15 阈值开启 QA 后，有效 **11,432**，上升 **937**，下降 **1,538**，与 MoonBit 的逐像元分类、NoData 和面积一致。[南京 ArcGIS 复算记录](docs/nanjing-arcgis.json)
+- Python 独立基线覆盖四地两期裁片。ArcGIS Pro 3.7.1 对照覆盖巢湖、肥东和南京的原位配对。南京在 0.15 阈值开启 QA 后，有效 **11,432**，上升 **937**，下降 **1,538**，与 MoonBit 的逐像元分类、NoData 和面积一致。[南京 ArcGIS 复算记录](docs/nanjing-arcgis.json)
 - NDVI 分类描述阈值上的变化，地类归因需要额外地面证据。
 
 ### 双样区运行基准
@@ -539,6 +543,13 @@ CLI 可用 `--min-coverage 0.70` 设门槛。肥东样例的共同有效覆盖�
 
 
 ### ArcGIS Pro 复算
+
+在源码根目录运行 `python scripts/verify_local.py`，重建 CLI 并比较三地归档分类。
+
+数值阈值固定为 0.15。[巢湖基线](docs/chaohu-arcgis.json) · [肥东基线](docs/feidong-arcgis.json) · [南京基线](docs/nanjing-arcgis.json)。
+
+每份基线绑定两期输入 SHA-256、网格原点、坐标系和格网尺寸，保存两种 QA 模式的逐像元分类。CI 对照像元、总数和变化面积。发现分类差异时，脚本会报告受影响像元数和第一个错误的行列。已归档的基线可离线复跑，重新生成基线需要 ArcGIS Pro。
+
 
 源码编译出 `gezheng.js` 后，在 ArcGIS Pro 自带的 Python 环境中从仓库根目录运行 `python scripts/verify_arcgis.py --site nanjing`。脚本回读南京原始波段和输出 GeoTIFF，在两种 QA 模式下逐像元核对 MoonBit 原位分类。报告写在 `results/nanjing/arcgis/verification.json`。[已保存南京报告](docs/nanjing-arcgis.json)
 

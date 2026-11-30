@@ -6,6 +6,8 @@ import shutil
 import subprocess
 import sys
 
+from verify_arcgis_baselines import check_arcgis_proof
+
 ROOT = Path(__file__).resolve().parents[1]
 RESULT = ROOT / "gezheng.js"
 PAIR = ("data/feidong/scene-1.json", "data/feidong/scene-2.json", "0.15")
@@ -46,6 +48,7 @@ def main():
     shutil.copyfile(ROOT / "_build/js/release/build/cmd/main/main.js", RESULT)
     check_features()
     check_batch()
+    subprocess.run([sys.executable, "-m", "unittest", "discover", "-s", "tests_py"], check=True, cwd=ROOT)
     check_arcgis_proof()
     for script in ("replay.py", "replay_land.py", "render_report.py", "render_land.py"):
         subprocess.run([sys.executable, "-X", "utf8", str(ROOT / "scripts" / script)],
@@ -99,21 +102,6 @@ def check_batch():
         assert all("error" in row for row in outcomes["rows"])
         assert execute("--batch", official, "0.15,0").returncode == 2
     print("PASS mixed four-site batch matches single-pair output and retains the failed row")
-
-
-def check_arcgis_proof():
-    recorded = json.loads((ROOT / "docs/nanjing-arcgis.json").read_bytes())
-    for mode, flags in (("direct", ("--direct",)), ("screened", ())):
-        result = subprocess.run(
-            ["node", str(RESULT), "data/nanjing/scene-1.json", "data/nanjing/scene-2.json",
-             "0.15", "--summary", *flags], cwd=ROOT, check=True, capture_output=True, encoding="utf-8")
-        fresh = json.loads(result.stdout)
-        assert recorded["shape"] == [fresh["height"], fresh["width"]]
-        assert recorded["scenes"] == [fresh["first_scene"], fresh["second_scene"]]
-        assert recorded["epsg"] == fresh["epsg"] and recorded["cell_m"] == fresh["cell"]
-        for key in ("valid", "gain", "loss", "stable", "gain_m2", "loss_m2"):
-            assert recorded[mode][key] == int(fresh[key]), key
-    print("PASS current CLI agrees with both archived Nanjing ArcGIS validation modes")
 
 
 if __name__ == "__main__":

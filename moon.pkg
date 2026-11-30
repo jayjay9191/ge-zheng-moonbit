@@ -5,3 +5,7 @@ import {
 import {
   "moonbitlang/core/bench",
 } for "wbtest"
+
+options(
+  targets: { "analysis_wbtest.mbt": [ "js" ] },
+)

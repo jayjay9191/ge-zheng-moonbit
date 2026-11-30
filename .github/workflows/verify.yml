@@ -29,16 +29,16 @@ jobs:
           test "${compiler%% *}" = 'v1.0.0-rc1+3c0520448'
           moon check --target js
           moon build --release --target js
-      - name: Verify clean build and both real Landsat cases
+      - name: Verify clean build and three published ArcGIS baselines
         run: python scripts/verify_local.py
       - name: Verify the packaged Nanjing and Hangzhou replays
         run: |
           python scripts/verify_shift_stress.py --quick --cli gezheng.js
           python scripts/verify_shift_stress.py --site hangzhou --cli gezheng.js
-      - name: Verify the public library on Native
-        run: moon test review --target native
-      - name: Verify the public library on Wasm GC
-        run: moon test review --target wasm-gc
+      - name: Verify the library on Native
+        run: moon test --target native
+      - name: Verify the library on Wasm GC
+        run: moon test --target wasm-gc
       - name: Smoke test the published Mooncakes package
         run: |
           export PATH="$HOME/.moon/bin:$PATH"
