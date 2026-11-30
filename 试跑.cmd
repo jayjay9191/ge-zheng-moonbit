@@ -34,7 +34,9 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
-python -X utf8 scripts\verify_shift_stress.py --cli gezheng.js
+set "saved_sweeps="
+if exist "SOURCE.txt" set "saved_sweeps=--saved-sweeps sweeps"
+python -X utf8 scripts\verify_shift_stress.py --cli gezheng.js %saved_sweeps%
 if errorlevel 1 (
   pause
   exit /b 1

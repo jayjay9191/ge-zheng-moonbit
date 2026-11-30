@@ -3,7 +3,7 @@
 
 在计算植被指数变化前，先检查两期栅格是否落在同一网格，再剔除云、阴影、雪、饱和和无数据像元。输出共同有效率、阈值上下的变化面积、逐像元差值以及排除原因。首版面向北向、30 米、同一 WGS84 UTM 分区的 Landsat 8/9 Collection 2 Level-2 裁片。
 
-[下载离线试用包](https://github.com/jayjay9191/ge-zheng-moonbit/releases/download/v0.3.4/gridproof-offline-v0.3.4.zip) · [安装与复跑](#安装与复跑) · [MoonBit 核心算法](alignment.mbt) · [GitHub CI](https://github.com/jayjay9191/ge-zheng-moonbit/actions/workflows/verify.yml)
+[下载离线试用包](https://github.com/jayjay9191/ge-zheng-moonbit/releases/download/v0.3.5/gridproof-offline-v0.3.5.zip) · [安装与复跑](#安装与复跑) · [MoonBit 核心算法](alignment.mbt) · [GitHub CI](https://github.com/jayjay9191/ge-zheng-moonbit/actions/workflows/verify.yml)
 
 ## 评审先看南京样例
 
@@ -18,14 +18,14 @@ python scripts/verify_shift_stress.py --quick
 
 ## 南京与杭州 · 十一月验收
 
-Mooncakes 稳定版为 **0.3.4**。离线验收包包含巢湖、肥东、南京和杭州的裁片及多阈值净变化结果。
-[下载离线验收包](https://github.com/jayjay9191/ge-zheng-moonbit/releases/download/v0.3.4/gridproof-offline-v0.3.4.zip) · [0.3.4 发布说明](https://github.com/jayjay9191/ge-zheng-moonbit/releases/tag/v0.3.4)
+Mooncakes 稳定版为 **0.3.5**。离线验收包包含巢湖、肥东、南京和杭州的裁片及多阈值净变化结果。
+[下载离线验收包](https://github.com/jayjay9191/ge-zheng-moonbit/releases/download/v0.3.5/gridproof-offline-v0.3.5.zip) · [0.3.5 发布说明](https://github.com/jayjay9191/ge-zheng-moonbit/releases/tag/v0.3.5)
 
 解压后进入包根目录。安装 Node.js 24 和 Python 3.10+ 即可用包内裁片和预编译 CLI 独立复算。
 
 ```sh
-python scripts/verify_shift_stress.py --quick --cli gezheng.js
-python scripts/verify_shift_stress.py --site hangzhou --cli gezheng.js
+python scripts/verify_shift_stress.py --quick --cli gezheng.js --saved-sweeps sweeps
+python scripts/verify_shift_stress.py --site hangzhou --cli gezheng.js --saved-sweeps sweeps
 ```
 
 固定 QA 和 0.15 阈值后，九种取样共享 **10,160** 个有效像元。原位配对净减 **485** 个，
@@ -64,7 +64,7 @@ v0.3.0 增加了对角偏移、面积上下界及一次扫描的多阈值曲线�
 在现有 MoonBit 工程中添加发布包。公开 API 见 [Mooncakes](https://mooncakes.io/docs/jayjay9191/ge-zheng-moonbit)。
 
 ```sh
-moon add jayjay9191/ge-zheng-moonbit@0.3.4
+moon add jayjay9191/ge-zheng-moonbit@0.3.5
 ```
 
 v0.3.1 统一 NDVI 临界裕量和见证的距离口径，支持 Float64 GeoTIFF 精度复跑，并固定 MoonBit 1.0 RC1 的 CI 构建。
@@ -422,7 +422,7 @@ CI 对照完整网格验证坐标、类别和差值。
 
 ## 离线验收包
 
-[下载离线验收包](https://github.com/jayjay9191/ge-zheng-moonbit/releases/download/v0.3.4/gridproof-offline-v0.3.4.zip)并解压。包内有预编译的 `gezheng.js`、四地裁片与 SHA-256 来源清单、复跑脚本及源码记录（`SOURCE.txt`）。`sweeps/` 中的四份结果保存了启用 QA 时九种取样的多阈值面积和净变化区间。
+[下载离线验收包](https://github.com/jayjay9191/ge-zheng-moonbit/releases/download/v0.3.5/gridproof-offline-v0.3.5.zip)并解压。包内有预编译的 `gezheng.js`、四地裁片与 SHA-256 来源清单、复跑脚本及源码记录（`SOURCE.txt`）。`sweeps/` 中的四份结果保存了启用 QA 时九种取样的多阈值面积和净变化区间。
 
 [GitHub Actions 自动验收](https://github.com/jayjay9191/ge-zheng-moonbit/actions/workflows/verify.yml)
 
@@ -439,7 +439,7 @@ node gezheng.js data/scene-1.json data/scene-2.json 0.15
 在离线包根目录运行以下命令。第一行独立对照四地的 96 行基础曲线、临界阈值及重复阈值。第二行直接输出杭州指定阈值的结果。
 
 ```sh
-python scripts/verify_shift_stress.py --cli gezheng.js
+python scripts/verify_shift_stress.py --cli gezheng.js --saved-sweeps sweeps
 node gezheng.js data/hangzhou/scene-1.json data/hangzhou/scene-2.json --shift-sweep "0.05,0.15,0.20,0.15" --include-diagonals
 ```
 
