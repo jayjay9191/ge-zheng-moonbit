@@ -300,7 +300,7 @@ fn main {
       fail("--include-diagonals requires --shift-stress or --shift-sweep")
     }
     if shift_cuts is Some(cuts) {
-      let result = @audit.alignment_threshold_sweep(
+      let (result, directions) = @audit.alignment_threshold_sweep_with_direction(
         before,
         after,
         cuts,
@@ -308,7 +308,15 @@ fn main {
         screen_qa=!direct,
         min_coverage=minimum,
       )
-      println(Json(result).stringify())
+      let response = Json(result)
+      if response is Object(fields) && fields.get("rows") is Some(Array(rows)) {
+        for i, row in rows {
+          if row is Object(values) {
+            values["directional_net"] = Json(directions[i])
+          }
+        }
+      }
+      println(response.stringify())
       return
     }
     if shift_stress {

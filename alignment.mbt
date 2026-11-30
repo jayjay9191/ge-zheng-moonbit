@@ -364,6 +364,49 @@ pub fn alignment_threshold_sweep(
   screen_qa~ : Bool = true,
   min_coverage~ : Double = 0.0,
 ) -> AlignmentThresholdSweep raise AuditError {
+  let (sweep, _) = alignment_threshold_sweep_analysis(
+    before, after, thresholds, include_diagonals, screen_qa, min_coverage, false,
+  )
+  sweep
+}
+
+///|
+/// Also compute signed net bounds in the same row order as the area sweep.
+pub fn alignment_threshold_sweep_with_direction(
+  before : Chip,
+  after : Chip,
+  thresholds : Array[Double],
+  include_diagonals~ : Bool = false,
+  screen_qa~ : Bool = true,
+  min_coverage~ : Double = 0.0,
+) -> (AlignmentThresholdSweep, Array[AlignmentDirectionBounds]) raise AuditError {
+  alignment_threshold_sweep_analysis(
+    before, after, thresholds, include_diagonals, screen_qa, min_coverage, true,
+  )
+}
+
+///|
+fn add_signed_threshold_bin(
+  bins : Array[Int32],
+  thresholds : Array[Double],
+  ordered : Array[Int32],
+  delta : Double,
+) -> Unit {
+  let index = thresholds_met(thresholds, ordered, delta.abs())
+  // Bin zero never contributes to a positive threshold.
+  bins[index] += if delta > 0.0 { 1 } else { -1 }
+}
+
+///|
+fn alignment_threshold_sweep_analysis(
+  before : Chip,
+  after : Chip,
+  thresholds : Array[Double],
+  include_diagonals : Bool,
+  screen_qa : Bool,
+  min_coverage : Double,
+  include_direction : Bool,
+) -> (AlignmentThresholdSweep, Array[AlignmentDirectionBounds]) raise AuditError {
   let size = thresholds.length()
   if size == 0 {
     raise Invalid("alignment sweep requires at least one threshold")
@@ -379,29 +422,54 @@ pub fn alignment_threshold_sweep(
   let certain = Array::make(size + 1, 0)
   let possible = Array::make(size + 1, 0)
   let opposite = Array::make(size + 1, 0)
+  let offsets_count = offsets.length()
+  let signed_bins : Array[Array[Int32]] = if include_direction {
+    // One histogram per rigid offset, then one each for pixelwise min and max.
+    Array::makei(offsets_count + 2, _ => Array::make(size + 1, 0))
+  } else {
+    []
+  }
   let valid = scan_alignment(before, after, window, offsets, screen_qa, (
     _,
     deltas,
   ) => {
     let mut minimum_magnitude = deltas[0].abs()
-    let mut strongest_gain = 0.0
-    let mut strongest_loss = 0.0
+    let mut smallest_delta = deltas[0]
+    let mut largest_delta = deltas[0]
     for delta in deltas {
       minimum_magnitude = minimum_magnitude.min(delta.abs())
-      strongest_gain = strongest_gain.max(delta)
-      strongest_loss = strongest_loss.max(-delta)
+      smallest_delta = smallest_delta.min(delta)
+      largest_delta = largest_delta.max(delta)
     }
     certain[thresholds_met(thresholds, ordered, minimum_magnitude)] += 1
     possible[thresholds_met(
       thresholds,
       ordered,
-      strongest_gain.max(strongest_loss),
+      smallest_delta.abs().max(largest_delta.abs()),
     )] += 1
     opposite[thresholds_met(
       thresholds,
       ordered,
-      strongest_gain.min(strongest_loss),
+      largest_delta.min(-smallest_delta).max(0.0),
     )] += 1
+    if include_direction {
+      for i, delta in deltas {
+        add_signed_threshold_bin(signed_bins[i], thresholds, ordered, delta)
+      }
+      // The verdict is monotone in delta for every fixed positive cutoff.
+      add_signed_threshold_bin(
+        signed_bins[offsets_count],
+        thresholds,
+        ordered,
+        smallest_delta,
+      )
+      add_signed_threshold_bin(
+        signed_bins[offsets_count + 1],
+        thresholds,
+        ordered,
+        largest_delta,
+      )
+    }
   })
   let width = window.col1 - window.col0
   let height = window.row1 - window.row0
@@ -409,7 +477,7 @@ pub fn alignment_threshold_sweep(
   let lower = accumulate_threshold_bins(ordered, certain)
   let upper = accumulate_threshold_bins(ordered, possible)
   let reversals = accumulate_threshold_bins(ordered, opposite)
-  {
+  let sweep = {
     first_scene: before.scene,
     second_scene: after.scene,
     epsg: before.epsg,
@@ -418,7 +486,7 @@ pub fn alignment_threshold_sweep(
     width,
     height,
     cell: before.cell,
-    offsets: offsets.length(),
+    offsets: offsets_count,
     qa_screened: screen_qa,
     valid,
     valid_fraction,
@@ -431,4 +499,29 @@ pub fn alignment_threshold_sweep(
       },
     }),
   }
+  let directions = if include_direction {
+    let totals = signed_bins.map(bins => {
+      accumulate_threshold_bins(ordered, bins)
+    })
+    Array::makei(size, cut => {
+      let aligned_net = totals[0][cut]
+      let mut shared_minimum = aligned_net
+      let mut shared_maximum = aligned_net
+      for offset in 1..<offsets_count {
+        let net = totals[offset][cut]
+        shared_minimum = shared_minimum.min(net)
+        shared_maximum = shared_maximum.max(net)
+      }
+      {
+        aligned_net,
+        shared_minimum,
+        shared_maximum,
+        pixelwise_minimum: totals[offsets_count][cut],
+        pixelwise_maximum: totals[offsets_count + 1][cut],
+      }
+    })
+  } else {
+    []
+  }
+  (sweep, directions)
 }

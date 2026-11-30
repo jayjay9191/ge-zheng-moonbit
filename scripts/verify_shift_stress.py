@@ -248,7 +248,7 @@ def verify_source_manifest():
 def verify_sweep(paths, a, b, screen, offsets, flags, *, boundary=False):
     xs, ys, grid = reference_deltas(a, b, screen, offsets)
     deltas = [row for row in grid if row is not None]
-    cuts = [0.2, 0.1, 0.15, 0.15, 2.0]
+    cuts = [0.2, 0.1, 0.15, 0.15, 2.0, 0.05]
     if boundary:
         maxima = (max(map(abs, row)) for row in deltas)
         pivot = next(magnitude for magnitude in maxima if 0.0 < magnitude < 2.0)
@@ -263,22 +263,27 @@ def verify_sweep(paths, a, b, screen, offsets, flags, *, boundary=False):
     assert actual["valid"] == len(deltas)
     assert actual["valid_fraction"] == len(deltas) / (len(xs) * len(ys))
     reference_counts = {}
+    reference_directions = {}
     for cut, row in zip(cuts, actual["rows"], strict=True):
         if cut not in reference_counts:
-            votes = [{int(delta >= cut) - int(delta <= -cut) for delta in values}
-                     for values in deltas]
+            classified = [[int(delta >= cut) - int(delta <= -cut) for delta in values]
+                          for values in deltas]
+            votes = [set(values) for values in classified]
             reference_counts[cut] = (900 * sum(0 not in v for v in votes),
                                      900 * sum(v != {0} for v in votes),
                                      sum({-1, 1} <= v for v in votes))
+            reference_directions[cut] = expected_direction(list(zip(*classified, strict=True)))
         bounds = row["bounds"]
         assert (int(bounds["certain_change_m2"]), int(bounds["possible_change_m2"]),
                 bounds["opposite_direction"]) == reference_counts[cut], (cut, row)
+        assert row["directional_net"] == reference_directions[cut], (cut, row)
     if boundary:
         assert reference_counts[pivot][1] > reference_counts[following][1]
         print(f"PASS {b['scene']} sweep: cutoff {pivot!r}, both adjacent Doubles and repeated cutoff")
+    return reference_directions
 
 
-def verify_direction(actual, scans):
+def expected_direction(scans):
     nets = [sum(scan) for scan in scans]
     votes = [set(pixel) for pixel in zip(*scans, strict=True)]
     expected = {
@@ -288,8 +293,13 @@ def verify_direction(actual, scans):
         "pixelwise_minimum": sum(map(min, votes)),
         "pixelwise_maximum": sum(map(max, votes)),
     }
-    assert actual["directional_net"] == expected
     assert expected["pixelwise_minimum"] <= min(nets) <= max(nets) <= expected["pixelwise_maximum"]
+    return expected
+
+
+def verify_direction(actual, scans):
+    expected = expected_direction(scans)
+    assert actual["directional_net"] == expected
     return expected
 
 
@@ -375,7 +385,7 @@ def verify_synthetic_pairs():
             if case % 2:
                 flags.append("--include-diagonals")
             verify_sweep(paths, a, b, screen, offsets, flags)
-    print("PASS 48 seeded synthetic pairs x 5 thresholds against independent Fraction bounds")
+    print("PASS 48 seeded synthetic pairs x 6 thresholds against independent Fraction bounds")
 
 
 def verify_alignment_boundaries():
@@ -460,8 +470,8 @@ def main():
                     verify_geotiff(actual, a, b, xs, ys, codes)
                 valid = len(scans[0])
                 assert actual["valid"] == valid
-                verify_sweep(paths, a, b, screen, offsets, flags, boundary=(
-                    folder in (SITES["nanjing"], SITES["hangzhou"]) and screen and diagonals))
+                directions = verify_sweep(paths, a, b, screen, offsets, flags,
+                                          boundary=screen and diagonals)
                 assert actual["width"] == len(xs) and actual["height"] == len(ys)
                 assert actual["x"] == a["x"] + xs.start * 30
                 assert actual["y"] == a["y"] - ys.start * 30
@@ -488,6 +498,10 @@ def main():
                     assert valid == 13294
                     assert (expected_net["aligned_net"], expected_net["shared_minimum"],
                             expected_net["shared_maximum"]) == (248, -9, 465)
+                    assert directions[0.15] == expected_net
+                    low = directions[0.05]
+                    assert (low["aligned_net"], low["shared_minimum"], low["shared_maximum"]) == (-428, -428, 377)
+                    print("PASS Hangzhou aligned net changes from -428 at 0.05 to +248 at 0.15")
                 print(f"{folder} QA={screen} offsets={len(offsets)}: {valid} valid, "
                       f"{codes.count(2)} unstable, pixelwise bounds {lower}..{upper} m^2, {flips} sign flips")
                 print(f"  signed net pixels: {expected_net}")

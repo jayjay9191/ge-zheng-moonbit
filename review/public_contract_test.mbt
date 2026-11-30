@@ -739,6 +739,49 @@ test "alignment threshold sweep preserves repeated cutoffs and matches individua
 }
 
 ///|
+test "alignment directional sweep preserves signed scopes and repeated cutoffs" {
+  let before = alignment_fixture(4, 3)
+  let after = { ..alignment_fixture(4, 3), scene: "later", date: "2024-09-25", }
+  after.nir[5] = 8000
+  let cuts = [2.0, 0.15, 0.15, 0.1]
+  let (sweep, directions) = @lib.alignment_threshold_sweep_with_direction(
+    before,
+    after,
+    cuts,
+    include_diagonals=true,
+  )
+  assert_eq(sweep.rows.map(row => row.threshold), cuts)
+  assert_eq((sweep.valid, sweep.offsets), (2, 9))
+  for i, cut in cuts {
+    let (_, area, net) = @lib.alignment_stress_with_direction(
+      before,
+      after,
+      cut,
+      include_diagonals=true,
+    )
+    assert_eq(Json(sweep.rows[i].bounds), Json(area))
+    assert_eq(Json(directions[i]), Json(net))
+  }
+  assert_eq(
+    directions.map(net => {
+      (
+        net.aligned_net,
+        net.shared_minimum,
+        net.shared_maximum,
+        net.pixelwise_minimum,
+        net.pixelwise_maximum,
+      )
+    }),
+    [
+      (0, 0, 0, 0, 0),
+      (-1, -1, 0, -2, 0),
+      (-1, -1, 0, -2, 0),
+      (-1, -1, 0, -2, 0),
+    ],
+  )
+}
+
+///|
 fn alignment_fixture(width : Int32, height : Int32) -> @lib.Chip {
   let size = width * height
   {
