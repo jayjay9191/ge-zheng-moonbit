@@ -1,4 +1,4 @@
-"""Compare the current CLI against three archived ArcGIS Pro classification grids."""
+"""Compare the current CLI against four archived ArcGIS Pro classification grids."""
 from pathlib import Path
 import argparse
 import base64
@@ -15,6 +15,7 @@ MANIFESTS = {
     "chaohu": "data/sources.json",
     "feidong": "data/feidong/sources.json",
     "nanjing": "data/nanjing/sources.json",
+    "hangzhou": "data/hangzhou/sources.json",
 }
 
 

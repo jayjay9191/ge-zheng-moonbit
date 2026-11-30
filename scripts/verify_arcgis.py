@@ -40,7 +40,7 @@ def reflectance(bands, screen):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--site", choices=("chaohu", "feidong", "nanjing"), default="feidong")
+    parser.add_argument("--site", choices=("chaohu", "feidong", "nanjing", "hangzhou"), default="feidong")
     parser.add_argument("--output-dir", type=Path, help="Directory for ArcGIS rasters and verification.json")
     args = parser.parse_args()
     data = ROOT / "data"
