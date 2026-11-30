@@ -1,8 +1,10 @@
 ///|
+#cfg(target="js")
 extern "js" fn analysis_fixture(path : String) -> String =
   #|(path) => process.getBuiltinModule("fs").readFileSync(path, "utf8")
 
 ///|
+#cfg(target="js")
 fn analysis_pair(feidong : Bool) -> (Chip, Chip) raise {
   let dir = if feidong { "data/feidong/" } else { "data/" }
   (
@@ -12,6 +14,7 @@ fn analysis_pair(feidong : Bool) -> (Chip, Chip) raise {
 }
 
 ///|
+#cfg(target="js")
 test "Chaohu threshold sweep reproduces three measured classifications" {
   let (a, b) = analysis_pair(false)
   let report = sensitivity(a, b, [0.10, 0.15, 0.20])
@@ -28,6 +31,7 @@ test "Chaohu threshold sweep reproduces three measured classifications" {
 }
 
 ///|
+#cfg(target="js")
 test "Feidong threshold sweep identifies loss sensitivity" {
   let (a, b) = analysis_pair(true)
   let report = sensitivity(a, b, [0.10, 0.15, 0.20])
@@ -81,6 +85,7 @@ test "sweep preserves coverage policy and direct QA mode" {
 }
 
 ///|
+#cfg(target="js")
 test "Chaohu QA impact reproduces both sides of the measured pair" {
   let (a, b) = analysis_pair(false)
   let report = qa_impact(a, b, 0.15)
@@ -97,6 +102,7 @@ test "Chaohu QA impact reproduces both sides of the measured pair" {
 }
 
 ///|
+#cfg(target="js")
 test "Feidong QA impact computes 3031 to 663 instead of hardcoding it" {
   let (a, b) = analysis_pair(true)
   let report = qa_impact(a, b, 0.15)
@@ -139,6 +145,7 @@ test "QA impact validates thresholds and shared coverage" {
 }
 
 ///|
+#cfg(target="js")
 test "2x2 tiles sum to the complete real window for both sites" {
   for feidong in [false, true] {
     let (a, b) = analysis_pair(feidong)
@@ -482,6 +489,7 @@ test "classification-only comparison preserves tile and land region answers" {
 }
 
 ///|
+#cfg(target="js")
 test "NDVI transition matrices transpose across reversed Landsat scenes" {
   let (a, b) = analysis_pair(true)
   let bins = [0.0, 0.3, 0.6]
@@ -505,6 +513,7 @@ test "NDVI transition matrices transpose across reversed Landsat scenes" {
 }
 
 ///|
+#cfg(target="js")
 test "NDVI transitions apply exact bin boundaries and reject invalid cut points" {
   let (a, _) = analysis_pair(true)
   let chip = {
@@ -528,6 +537,7 @@ test "NDVI transitions apply exact bin boundaries and reject invalid cut points"
 }
 
 ///|
+#cfg(target="js")
 test "NDVI transition summary accounts for every band and direction" {
   let (a, b) = analysis_pair(true)
   let m = ndvi_transitions(a, b, [0.2, 0.5])
@@ -542,6 +552,7 @@ test "NDVI transition summary accounts for every band and direction" {
 }
 
 ///|
+#cfg(target="js")
 test "NDVI transition summary refuses forged counts and dimensions" {
   let (a, b) = analysis_pair(true)
   let m = ndvi_transitions(a, b, [0.2, 0.5])
@@ -559,6 +570,7 @@ test "NDVI transition summary refuses forged counts and dimensions" {
 }
 
 ///|
+#cfg(target="js")
 test "land-only NDVI transitions remove water from either date after QA" {
   let (template, _) = analysis_pair(true)
   let before = {
@@ -598,6 +610,7 @@ test "land-only NDVI transitions remove water from either date after QA" {
 }
 
 ///|
+#cfg(target="js")
 test "NDVI disagreement separates net changes from spatial exchange" {
   let (a, b) = analysis_pair(true)
   let forward = summarize_ndvi_transitions(ndvi_transitions(a, b, [0.2, 0.5]))
@@ -626,6 +639,7 @@ test "NDVI disagreement separates net changes from spatial exchange" {
 }
 
 ///|
+#cfg(target="js")
 test "NDVI band accounting reconciles retained inflow outflow and gross exchange" {
   let (a, b) = analysis_pair(true)
   let summary = summarize_ndvi_transitions(ndvi_transitions(a, b, [0.2, 0.5]))
@@ -644,6 +658,7 @@ test "NDVI band accounting reconciles retained inflow outflow and gross exchange
 }
 
 ///|
+#cfg(target="js")
 test "sweep deduplicates exact thresholds without merging adjacent Doubles" {
   let (before, after) = analysis_pair(true)
   let cutoff = 0.15
@@ -709,6 +724,7 @@ test "bench threshold preparation with duplicate and distinct requests" (
 }
 
 ///|
+#cfg(target="js")
 test "Nanjing nine-position sweep of 25 NDVI thresholds" (b : @bench.T) {
   let before = parse_chip(analysis_fixture("data/nanjing/scene-1.json"))
   let after = parse_chip(analysis_fixture("data/nanjing/scene-2.json"))

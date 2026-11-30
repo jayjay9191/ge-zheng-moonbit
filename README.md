@@ -41,7 +41,7 @@ python scripts/verify_shift_stress.py --site hangzhou --cli gezheng.js --saved-s
 从当前源码复跑时，安装 `moonc v1.0.0-rc1` 或更新版，在仓库根目录运行
 `python scripts/verify_shift_stress.py --quick`。
 
-源码中的 200 个手写 MoonBit 测试覆盖裁片输入、QA 位掩膜、阈值精度、空间索引、NDVI 转移和偏移净变化。JavaScript 运行全部 200 项。Native 和 Wasm GC 各运行 166 项，使用 JavaScript 文件接口的测试在 JavaScript 目标执行。以下命令可单独运行三个偏移边界测试。
+源码中的 200 个手写 MoonBit 测试覆盖裁片输入、QA 位掩膜、阈值精度、空间索引、NDVI 转移和偏移净变化。JavaScript 运行全部 200 项。Native 和 Wasm GC 各运行 187 项。另有 13 项通过 JavaScript 文件接口读取真实 Landsat 裁片。以下命令可单独运行三个偏移边界测试。
 
 ```sh
 moon test review --target native --filter 'alignment boundary*'
