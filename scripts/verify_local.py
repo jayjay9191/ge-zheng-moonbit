@@ -45,11 +45,66 @@ def main():
     subprocess.run(["moon", "build", "--release", "--target", "js"], check=True, cwd=ROOT)
     shutil.copyfile(ROOT / "_build/js/release/build/cmd/main/main.js", RESULT)
     check_features()
+    check_batch()
+    check_arcgis_proof()
     for script in ("replay.py", "replay_land.py", "render_report.py", "render_land.py"):
         subprocess.run([sys.executable, "-X", "utf8", str(ROOT / "scripts" / script)],
                        cwd=ROOT, check=True, stdout=subprocess.DEVNULL)
         print(f"PASS {script}", flush=True)
     print("PASS coverage floor, single-pixel evidence, summary parity and both offline cases")
+
+
+def check_batch():
+    def execute(*args):
+        return subprocess.run(["node", str(RESULT), *map(str, args)], cwd=ROOT,
+                              capture_output=True, text=True, encoding="utf-8")
+
+    official = ROOT / "data/shift-batch.json"
+    records = json.loads(official.read_bytes())
+    assert [row["id"] for row in records] == ["chaohu", "feidong", "nanjing", "hangzhou"]
+    with tempfile.TemporaryDirectory(dir=ROOT / "_build") as scratch:
+        manifest = Path(scratch) / "batch.json"
+        cuts = "0.15,0.2,0.15"
+        clean = execute("--batch", official, cuts)
+        assert clean.returncode == 0, clean.stdout + clean.stderr
+        missing = {**records[0], "id": "missing", "before": str(Path(scratch) / "absent.json")}
+        manifest.write_text(json.dumps([records[0], missing, *records[1:], records[0], {"id": "bad"}]), encoding="utf-8")
+        batch = execute("--batch", manifest, cuts)
+        assert batch.returncode == 1, batch.stdout + batch.stderr
+        result = json.loads(batch.stdout)
+        assert (result["succeeded"], result["failed"]) == (4, 3)
+        assert [row["id"] for row in result["rows"]] == ["chaohu", "missing", "feidong", "nanjing",
+                                                        "hangzhou", "chaohu", "bad"]
+        assert [row["index"] for row in result["rows"]] == list(range(1, 8))
+        assert "cannot read input file" in result["rows"][1]["error"]
+        assert "duplicate pair id" in result["rows"][5]["error"]
+        assert "error" in result["rows"][6]
+        successful = [row for row in result["rows"] if "result" in row]
+        assert [row["result"] for row in successful] == [row["result"] for row in json.loads(clean.stdout)["rows"]]
+        for row, original in zip(successful, records, strict=True):
+            single = execute(original["before"], original["after"], "--shift-sweep", cuts, "--include-diagonals")
+            assert single.returncode == 0, single.stdout + single.stderr
+            assert row["result"] == json.loads(single.stdout), row["id"]
+        for invalid in ("[]", "{}", "["):
+            manifest.write_text(invalid, encoding="utf-8")
+            assert execute("--batch", manifest, cuts).returncode == 2
+        assert execute("--batch", official, "0.15,0").returncode == 2
+    print("PASS mixed four-site batch matches single-pair output and retains the failed row")
+
+
+def check_arcgis_proof():
+    recorded = json.loads((ROOT / "docs/nanjing-arcgis.json").read_bytes())
+    for mode, flags in (("direct", ("--direct",)), ("screened", ())):
+        result = subprocess.run(
+            ["node", str(RESULT), "data/nanjing/scene-1.json", "data/nanjing/scene-2.json",
+             "0.15", "--summary", *flags], cwd=ROOT, check=True, capture_output=True, encoding="utf-8")
+        fresh = json.loads(result.stdout)
+        assert recorded["shape"] == [fresh["height"], fresh["width"]]
+        assert recorded["scenes"] == [fresh["first_scene"], fresh["second_scene"]]
+        assert recorded["epsg"] == fresh["epsg"] and recorded["cell_m"] == fresh["cell"]
+        for key in ("valid", "gain", "loss", "stable", "gain_m2", "loss_m2"):
+            assert recorded[mode][key] == int(fresh[key]), key
+    print("PASS current CLI agrees with both archived Nanjing ArcGIS validation modes")
 
 
 if __name__ == "__main__":

@@ -1,15 +1,12 @@
-"""Replay the Feidong Landsat chips using ArcGIS Pro Python and compare GeoTIFFs."""
+"""Replay a Landsat pair using ArcGIS Pro Python and compare pixel classifications."""
+import argparse
 import json
 
 import arcpy
 import numpy as np
 
-from replay import ROOT
+from replay import ROOT, run
 from source_manifest import load_pair
-
-DATA = ROOT / "data/feidong"
-OUT = ROOT / "results/feidong"
-
 
 def write_raster(path, pixels, chip, nodata=None):
     cell = chip["cell"]
@@ -38,9 +35,15 @@ def reflectance(bands, screen):
 
 
 def main():
-    _, chips = load_pair(ROOT, DATA / "sources.json")
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--site", choices=("feidong", "nanjing"), default="feidong")
+    args = parser.parse_args()
+    data = ROOT / "data" / args.site
+    out = ROOT / "results" / args.site
+    paths, chips = load_pair(ROOT, data / "sources.json")
     chip = chips[0]
-    gis = OUT / "arcgis"
+    assert all(chip[key] == chips[1][key] for key in ("x", "y", "width", "height", "cell", "epsg"))
+    gis = out / "arcgis"
     gis.mkdir(parents=True, exist_ok=True)
     arcpy.env.overwriteOutput = True
     bands = []
@@ -63,14 +66,17 @@ def main():
         good = np.isfinite(delta)
         nodata = -32768
         classes = np.where(good, (delta >= 0.15).astype("int16") - (delta <= -0.15), nodata)
-        moonbit = json.loads((OUT / f"{name}.json").read_bytes())
+        result, _ = run(*paths, 0.15, direct=not screen)
+        assert result.returncode == 0, result.stdout + result.stderr
+        moonbit = json.loads(result.stdout)
         baseline = np.asarray(moonbit["classes"]).reshape(classes.shape)
         np.testing.assert_array_equal(classes, np.where(baseline == -2, nodata, baseline))
         expected_delta = np.asarray(moonbit["delta"], dtype="float64").reshape(delta.shape)
         np.testing.assert_allclose(delta, expected_delta, rtol=0, atol=1e-12)
         for raster_name, values in (("ndvi-class", classes), ("ndvi-delta", np.where(good, delta, nodata).astype("float32"))):
-            peer = OUT / "gis" / name / f"{raster_name}.tif"
-            np.testing.assert_array_equal(read_raster(peer, chip, nodata), values)
+            if args.site == "feidong":
+                peer = out / "gis" / name / f"{raster_name}.tif"
+                np.testing.assert_array_equal(read_raster(peer, chip, nodata), values)
             path = gis / f"{name}-{raster_name}.tif"
             write_raster(path, values, chip, nodata)
             np.testing.assert_array_equal(read_raster(path, chip, nodata), values)
@@ -82,8 +88,13 @@ def main():
         if screen:
             row, col = np.argwhere(classes == 1)[0]
             examples["retained_gain"] = (int(row), int(col))
+    if args.site == "feidong":
         examples["masked_cloud"] = (9, 13)
-    assert classes[9, 13] == -32768 and bands[0][2][9, 13] & 8
+    else:
+        row, col = np.argwhere(~good & ((bands[0][2] & 8) != 0))[0]
+        examples["masked_cloud"] = (int(row), int(col))
+    row, col = examples["masked_cloud"]
+    assert classes[row, col] == -32768 and bands[0][2][row, col] & 8
     for key, (row, col) in examples.items():
         proof[key] = {"row": row + 1, "column": col + 1, "before_qa": int(bands[0][2][row, col]),
                       "screened_delta": float(delta[row, col]) if good[row, col] else None}

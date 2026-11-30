@@ -1,0 +1,43 @@
+{
+  "arcgis_pro": "3.7.1",
+  "shape": [
+    128,
+    128
+  ],
+  "epsg": 32650,
+  "cell_m": 30,
+  "scenes": [
+    "LC09_L2SP_120038_20240513_02_T1",
+    "LC09_L2SP_120038_20241004_02_T1"
+  ],
+  "direct": {
+    "valid": 16294,
+    "gain": 1338,
+    "loss": 3164,
+    "stable": 11792,
+    "gain_m2": 1204200,
+    "loss_m2": 2847600,
+    "max_delta_error": 4.674038933671909e-14
+  },
+  "screened": {
+    "valid": 11432,
+    "gain": 937,
+    "loss": 1538,
+    "stable": 8957,
+    "gain_m2": 843300,
+    "loss_m2": 1384200,
+    "max_delta_error": 5.662137425588298e-15
+  },
+  "retained_gain": {
+    "row": 1,
+    "column": 14,
+    "before_qa": 21824,
+    "screened_delta": 0.5470331172549248
+  },
+  "masked_cloud": {
+    "row": 62,
+    "column": 50,
+    "before_qa": 22280,
+    "screened_delta": null
+  }
+}

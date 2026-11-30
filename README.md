@@ -80,6 +80,17 @@ python scripts/verify_local.py
 python scripts/verify_analysis.py
 ```
 
+### 批量质检
+
+从仓库根目录运行四地样例。清单是 JSON 数组，每项含唯一 `id`、`before` 和 `after`。相对路径以当前工作目录为准。每组统一启用 QA 和九个取样位置。
+
+```sh
+moon run cmd/main -- --batch data/shift-batch.json 0.05,0.15,0.20
+```
+
+输出保留清单顺序和每组的完整阈值曲线。失败项保留行号及原因，后续组仍会执行。退出码 `0` 表示全部成功，`1` 表示有失败项，`2` 表示清单或全局参数不可用。
+源码回归将四地批量结果与逐组运行逐项对照，并注入不存在的文件、重复 ID 和缺字段来验证失败隔离。[样例清单](data/shift-batch.json)
+
 ### 官方影像实测与独立基线
 
 条件为 30 米 Landsat 9 双期裁片、共同网格和绝对 ΔNDVI ≥ 0.15。统计仅归属于所取的 128×128 像元窗口。
@@ -98,7 +109,8 @@ GIS 工作流可用栅格计算器、掩膜和区域统计实现同样的分类�
 
 - 支持现有输入契约下的北向、30 米 Landsat 8/9 Collection 2 Level-2 裁片。两期须在同一 WGS84 UTM 分区，交叠网格须按整像元对齐。
 - 核心读取项目定义的裁片 JSON。标准源资产可通过 Python 预处理转成裁片。其他传感器、跨投影重采样和旋转栅格改正尚未覆盖。
-- Python 独立基线覆盖四地两期裁片，ArcGIS Pro 对照覆盖肥东。NDVI 分类描述阈值上的变化，地类归因需要额外地面证据。
+- Python 独立基线覆盖四地两期裁片。ArcGIS Pro 3.7.1 对照覆盖肥东和南京的原位配对。南京在 0.15 阈值开启 QA 后，有效 **11,432**，上升 **937**，下降 **1,538**，与 MoonBit 的逐像元分类、NoData 和面积一致。[南京 ArcGIS 复算记录](docs/nanjing-arcgis.json)
+- NDVI 分类描述阈值上的变化，地类归因需要额外地面证据。
 
 ### 双样区运行基准
 
@@ -527,6 +539,8 @@ CLI 可用 `--min-coverage 0.70` 设门槛。肥东样例的共同有效覆盖�
 
 
 ### ArcGIS Pro 复算
+
+源码编译出 `gezheng.js` 后，在 ArcGIS Pro 自带的 Python 环境中从仓库根目录运行 `python scripts/verify_arcgis.py --site nanjing`。脚本回读南京原始波段和输出 GeoTIFF，在两种 QA 模式下逐像元核对 MoonBit 原位分类。报告写在 `results/nanjing/arcgis/verification.json`。[已保存南京报告](docs/nanjing-arcgis.json)
 
 先运行离线验收，再用已安装 `requirements-fetch.txt` 的 Python 导出 MoonBit 的两组栅格：
 

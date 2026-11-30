@@ -27,7 +27,14 @@ fn parse_thresholds(raw : String) -> Array[Double] raise {
 fn main {
   let args = @env.args()
   let start = if args.length() > 2 && args[2] == "--" { 3 } else { 2 }
+  if args.get(start) == Some("--batch") {
+    run_batch(args, start)
+    return
+  }
   if args.length() < start + 3 {
+    println(
+      "Batch: moon run cmd/main -- --batch <pairs.json> <comma-separated thresholds>",
+    )
     println(
       "Usage: moon run cmd/main -- <before.json> <after.json> <NDVI threshold | --shift-sweep <cuts> | --transitions <cuts> [--margin <NDVI tolerance> [--witness | --verify-witness <file>] | --margins <list> | --critical-margin | --calibration-margin <tolerance> | --calibration-margins <list> | --pair-budget <count> | --pair-budgets <list>]] [--direct] [--min-coverage <fraction>] [--inspect <row> <column> | --summary | --sweep [0.10,0.15,0.20] | --qa-impact | --shift-stress [--include-diagonals] | --tiles 2x2 | --regions [4|8] [--min-region-pixels <pixels>] [--land-only]]",
     )
@@ -300,22 +307,14 @@ fn main {
       fail("--include-diagonals requires --shift-stress or --shift-sweep")
     }
     if shift_cuts is Some(cuts) {
-      let (result, directions) = @audit.alignment_threshold_sweep_with_direction(
+      let response = sweep_json(
         before,
         after,
         cuts,
-        include_diagonals~,
-        screen_qa=!direct,
-        min_coverage=minimum,
+        include_diagonals,
+        !direct,
+        minimum,
       )
-      let response = Json(result)
-      if response is Object(fields) && fields.get("rows") is Some(Array(rows)) {
-        for i, row in rows {
-          if row is Object(values) {
-            values["directional_net"] = Json(directions[i])
-          }
-        }
-      }
       println(response.stringify())
       return
     }

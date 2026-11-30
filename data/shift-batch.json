@@ -1,0 +1,6 @@
+[
+  {"id":"chaohu","before":"data/scene-1.json","after":"data/scene-2.json"},
+  {"id":"feidong","before":"data/feidong/scene-1.json","after":"data/feidong/scene-2.json"},
+  {"id":"nanjing","before":"data/nanjing/scene-1.json","after":"data/nanjing/scene-2.json"},
+  {"id":"hangzhou","before":"data/hangzhou/scene-1.json","after":"data/hangzhou/scene-2.json"}
+]
