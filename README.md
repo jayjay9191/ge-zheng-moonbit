@@ -3,21 +3,22 @@
 
 在计算植被指数变化前，先检查两期栅格是否落在同一网格，再剔除云、阴影、雪、饱和和无数据像元。输出共同有效率、阈值上下的变化面积、逐像元差值以及排除原因。首版面向北向、30 米、同一 WGS84 UTM 分区的 Landsat 8/9 Collection 2 Level-2 裁片。
 
-## 南京案例 · 十一月验收
+## 南京与杭州 · 十一月验收
 
-Mooncakes 稳定版为 **0.3.2**。11 月 30 日验收快照补充了能改变净变化方向的南京案例。
-[下载离线验收包](https://github.com/jayjay9191/ge-zheng-moonbit/releases/download/v0.3.2/gridproof-review-2026-11-30.zip) · [0.3.2 发布说明](https://github.com/jayjay9191/ge-zheng-moonbit/releases/tag/v0.3.2)
+Mooncakes 稳定版为 **0.3.3**。离线验收包包含巢湖、肥东、南京和杭州四个样区。
+[下载离线验收包](https://github.com/jayjay9191/ge-zheng-moonbit/releases/download/v0.3.3/gridproof-offline-v0.3.3.zip) · [0.3.3 发布说明](https://github.com/jayjay9191/ge-zheng-moonbit/releases/tag/v0.3.3)
 
 解压后进入包根目录。安装 Node.js 24 和 Python 3.10+ 即可用包内裁片和预编译 CLI 独立复算。
 
 ```sh
 python scripts/verify_shift_stress.py --quick --cli gezheng.js
+python scripts/verify_shift_stress.py --site hangzhou --cli gezheng.js
 ```
 
 固定 QA 和 0.15 阈值后，九种取样共享 **10,160** 个有效像元。原位配对净减 **485** 个，
 统一偏移 `(dc=1, dr=-1)` 时净增 **32** 个。净值为达阈值的上升像元数减去下降像元数。
 脚本核对输入 SHA-256，并逐像元对照 Python 有理数、九种情景的净值、变化面积边界及临界阈值。
-[净变化结果表](#偏移能否改变净变化方向) · [数据清单](data/nanjing/sources.json)
+[南京净变化结果](#偏移能否改变净变化方向) · [杭州钱塘江复跑](#杭州钱塘江样区) · [南京数据清单](data/nanjing/sources.json)
 
 从当前源码复跑时，安装 `moonc v1.0.0-rc1` 或更新版，在仓库根目录运行
 `python scripts/verify_shift_stress.py --quick`。
@@ -50,7 +51,7 @@ v0.3.0 增加了对角偏移、面积上下界及一次扫描的多阈值曲线�
 在现有 MoonBit 工程中添加发布包。公开 API 见 [Mooncakes](https://mooncakes.io/docs/jayjay9191/ge-zheng-moonbit)。
 
 ```sh
-moon add jayjay9191/ge-zheng-moonbit@0.3.2
+moon add jayjay9191/ge-zheng-moonbit@0.3.3
 ```
 
 v0.3.1 统一 NDVI 临界裕量和见证的距离口径，支持 Float64 GeoTIFF 精度复跑，并固定 MoonBit 1.0 RC1 的 CI 构建。
@@ -391,12 +392,12 @@ CI 对照完整网格验证坐标、类别和差值。
 
 ## 离线验收包
 
-[下载离线验收包](https://github.com/jayjay9191/ge-zheng-moonbit/releases/download/v0.3.2/gridproof-review-2026-11-30.zip)并解压。包内有预编译的 `gezheng.js`、三地真实裁片、复跑脚本和源码提交记录（`SOURCE.txt`）。
+[下载离线验收包](https://github.com/jayjay9191/ge-zheng-moonbit/releases/download/v0.3.3/gridproof-offline-v0.3.3.zip)并解压。包内有预编译的 `gezheng.js`、四地裁片与 SHA-256 来源清单、南京和杭州结果 JSON、复跑脚本和源码提交记录（`SOURCE.txt`）。
 
 [GitHub Actions 自动验收](https://github.com/jayjay9191/ge-zheng-moonbit/actions/workflows/verify.yml)
 
 1. 双击 **格证-实测报告.html** 查看两期 NDVI、变化分类、三组验证和像元查询。可切换 0.10、0.15、0.20 三档阈值，也可以只看两期 QA 均未标水的区域。报告可以离线打开。
-2. Windows 双击 **试跑.cmd**，可复算巢湖与肥东报告并检验南京错位案例。需要 Node.js 24 和 Python 3.10+。样例已随包提供，复跑无须下载数据或安装第三方 Python 包。
+2. Windows 双击 **试跑.cmd**，可复算巢湖与肥东报告、南京错位案例和杭州 QA 配对与错位案例。需要 Node.js 24 和 Python 3.10+。样例已随包提供，复跑无须下载数据或安装第三方 Python 包。
 3. 比较自备的同规格裁片，用编译产物执行：
 
 ```console
@@ -436,7 +437,7 @@ node gezheng.js data/scene-1.json data/scene-2.json 0.15
 
 ## 从新检出复跑
 
-安装 `moonc v1.0.0-rc1` 或更新版、Node.js 24 和 Python 3.10+。在仓库根目录运行 `python scripts/verify_local.py`。入口自动跑 MoonBit 测试、从源码构建 JS、核对肥东覆盖门槛和像元证据，再复算两地案例并重建两个离线报告。验收不需要联网或安装第三方 Python 包。构建后可用同一份 `gezheng.js` 复跑[南京案例](#南京案例--十一月验收)。
+安装 `moonc v1.0.0-rc1` 或更新版、Node.js 24 和 Python 3.10+。在仓库根目录运行 `python scripts/verify_local.py`。入口自动跑 MoonBit 测试、从源码构建 JS、核对肥东覆盖门槛和像元证据，再复算两地案例并重建两个离线报告。验收不需要联网或安装第三方 Python 包。构建后可用同一份 `gezheng.js` 复跑[南京与杭州案例](#南京与杭州--十一月验收)。
 
 ## 许可与数据来源
 
