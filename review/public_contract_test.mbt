@@ -808,6 +808,65 @@ test "signed sweep includes opposite changes exactly at an inclusive cutoff" {
 }
 
 ///|
+test "alignment reflection exchanges east and west without changing net bounds" {
+  let before = alignment_fixture(6, 5)
+  let after = alignment_fixture(6, 5)
+  before.qa[21] = 2
+  after.qa[0] = 2
+  after.nir[8] = 33000
+  after.nir[15] = 9000
+  let reflect = fn(chip : @lib.Chip) {
+    let mirror = fn(values : Array[Int32]) {
+      Array::makei(values.length(), i => {
+        let row = i / chip.width
+        let col = i % chip.width
+        values[row * chip.width + chip.width - 1 - col]
+      })
+    }
+    {
+      ..chip,
+      red: mirror(chip.red),
+      nir: mirror(chip.nir),
+      qa: mirror(chip.qa),
+      saturation: mirror(chip.saturation),
+    }
+  }
+  for diagonals in [false, true] {
+    let (original, area, net) = @lib.alignment_stress_with_direction(
+      before,
+      after,
+      0.15,
+      include_diagonals=diagonals,
+    )
+    let (mirrored, mirror_area, mirror_net) = @lib.alignment_stress_with_direction(
+      reflect(before),
+      reflect(after),
+      0.15,
+      include_diagonals=diagonals,
+    )
+    assert_eq(original.valid, if diagonals { 10 } else { 11 })
+    assert_eq(mirrored.valid, original.valid)
+    assert_eq(Json(mirror_area), Json(area))
+    assert_eq(Json(mirror_net), Json(net))
+    for scenario in original.scenarios {
+      let other = mirrored.scenarios
+        .iter()
+        .find_first(item => item.dc == -scenario.dc && item.dr == scenario.dr)
+        .unwrap()
+      assert_eq(Json(other), Json({ ..scenario, dc: -scenario.dc, }))
+    }
+    for i, state in original.stability {
+      let row = i / original.width
+      let col = i % original.width
+      assert_eq(
+        mirrored.stability[row * original.width + original.width - 1 - col],
+        state,
+      )
+    }
+  }
+}
+
+///|
 fn alignment_fixture(width : Int32, height : Int32) -> @lib.Chip {
   let size = width * height
   {

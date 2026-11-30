@@ -16,6 +16,8 @@ python scripts/verify_shift_stress.py --quick
 
 第一条命令输出 `directional_net`。第二条命令从原始整数波段用 Python 有理数独立复算，并核对临界值、相邻浮点阈值和重复阈值。净变化以像元计，只描述这个裁片与所测偏移下的 NDVI 分类。
 
+源码回归还用含云掩膜的合成裁片检查东西镜像，核对偏移结果互换、共同有效区和净值界限。CI 另建空白工程，从 Mooncakes 安装已发布的 0.3.5，在 Native、JavaScript 和 Wasm GC 上运行随包提供的公开接口测试。
+
 ## 南京与杭州 · 十一月验收
 
 Mooncakes 稳定版为 **0.3.5**。离线验收包包含巢湖、肥东、南京和杭州的裁片及多阈值净变化结果。
