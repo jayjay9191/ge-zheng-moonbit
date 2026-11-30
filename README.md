@@ -5,8 +5,8 @@
 
 ## 南京与杭州 · 十一月验收
 
-Mooncakes 稳定版为 **0.3.3**。离线验收包包含巢湖、肥东、南京和杭州四个样区。
-[下载离线验收包](https://github.com/jayjay9191/ge-zheng-moonbit/releases/download/v0.3.3/gridproof-offline-v0.3.3.zip) · [0.3.3 发布说明](https://github.com/jayjay9191/ge-zheng-moonbit/releases/tag/v0.3.3)
+Mooncakes 稳定版为 **0.3.4**。离线验收包包含巢湖、肥东、南京和杭州的裁片及多阈值净变化结果。
+[下载离线验收包](https://github.com/jayjay9191/ge-zheng-moonbit/releases/download/v0.3.4/gridproof-offline-v0.3.4.zip) · [0.3.4 发布说明](https://github.com/jayjay9191/ge-zheng-moonbit/releases/tag/v0.3.4)
 
 解压后进入包根目录。安装 Node.js 24 和 Python 3.10+ 即可用包内裁片和预编译 CLI 独立复算。
 
@@ -51,7 +51,7 @@ v0.3.0 增加了对角偏移、面积上下界及一次扫描的多阈值曲线�
 在现有 MoonBit 工程中添加发布包。公开 API 见 [Mooncakes](https://mooncakes.io/docs/jayjay9191/ge-zheng-moonbit)。
 
 ```sh
-moon add jayjay9191/ge-zheng-moonbit@0.3.3
+moon add jayjay9191/ge-zheng-moonbit@0.3.4
 ```
 
 v0.3.1 统一 NDVI 临界裕量和见证的距离口径，支持 Float64 GeoTIFF 精度复跑，并固定 MoonBit 1.0 RC1 的 CI 构建。
@@ -408,12 +408,12 @@ CI 对照完整网格验证坐标、类别和差值。
 
 ## 离线验收包
 
-[下载离线验收包](https://github.com/jayjay9191/ge-zheng-moonbit/releases/download/v0.3.3/gridproof-offline-v0.3.3.zip)并解压。包内有预编译的 `gezheng.js`、四地裁片与 SHA-256 来源清单、南京和杭州结果 JSON、复跑脚本和源码提交记录（`SOURCE.txt`）。
+[下载离线验收包](https://github.com/jayjay9191/ge-zheng-moonbit/releases/download/v0.3.4/gridproof-offline-v0.3.4.zip)并解压。包内有预编译的 `gezheng.js`、四地裁片与 SHA-256 来源清单、复跑脚本及源码记录（`SOURCE.txt`）。`sweeps/` 中的四份结果保存了启用 QA 时九种取样的多阈值面积和净变化区间。
 
 [GitHub Actions 自动验收](https://github.com/jayjay9191/ge-zheng-moonbit/actions/workflows/verify.yml)
 
 1. 双击 **格证-实测报告.html** 查看两期 NDVI、变化分类、三组验证和像元查询。可切换 0.10、0.15、0.20 三档阈值，也可以只看两期 QA 均未标水的区域。报告可以离线打开。
-2. Windows 双击 **试跑.cmd**，可复算巢湖与肥东报告、南京错位案例和杭州 QA 配对与错位案例。需要 Node.js 24 和 Python 3.10+。样例已随包提供，复跑无须下载数据或安装第三方 Python 包。
+2. Windows 双击 **试跑.cmd**，可复算巢湖与肥东报告，并独立核对四地多阈值曲线。需要 Node.js 24 和 Python 3.10+。样例已随包提供，复跑无须下载数据或安装第三方 Python 包。
 3. 比较自备的同规格裁片，用编译产物执行：
 
 ```console
@@ -421,6 +421,13 @@ node gezheng.js data/scene-1.json data/scene-2.json 0.15
 ```
 
 输入格式按样例 JSON，包含两个波段、QA_PIXEL、QA_RADSAT、影像日期及左上角投影坐标。四个波段数组按从上到下、行内从左到右展平。转换脚本验证原始 COG 的方向和分辨率，使用裁片原值。CLI 要求填入真实网格元数据，输入 JSON 自身不保留旋转参数。错误输入或无法比较时返回非零退出码并说明原因。
+
+在离线包根目录运行以下命令。第一行独立对照四地的 96 行基础曲线、临界阈值及重复阈值。第二行直接输出杭州指定阈值的结果。
+
+```sh
+python scripts/verify_shift_stress.py --cli gezheng.js
+node gezheng.js data/hangzhou/scene-1.json data/hangzhou/scene-2.json --shift-sweep "0.05,0.15,0.20,0.15" --include-diagonals
+```
 
 ## 实测
 

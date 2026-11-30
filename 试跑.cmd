@@ -34,12 +34,7 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
-python -X utf8 scripts\verify_shift_stress.py --quick --cli gezheng.js
-if errorlevel 1 (
-  pause
-  exit /b 1
-)
-python -X utf8 scripts\verify_shift_stress.py --site hangzhou --cli gezheng.js
+python -X utf8 scripts\verify_shift_stress.py --cli gezheng.js
 if errorlevel 1 (
   pause
   exit /b 1
