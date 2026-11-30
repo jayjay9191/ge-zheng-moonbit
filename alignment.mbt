@@ -386,18 +386,6 @@ pub fn alignment_threshold_sweep_with_direction(
 }
 
 ///|
-fn add_signed_threshold_bin(
-  bins : Array[Int32],
-  thresholds : Array[Double],
-  ordered : Array[Int32],
-  delta : Double,
-) -> Unit {
-  let index = thresholds_met(thresholds, ordered, delta.abs())
-  // Bin zero never contributes to a positive threshold.
-  bins[index] += if delta > 0.0 { 1 } else { -1 }
-}
-
-///|
 fn alignment_threshold_sweep_analysis(
   before : Chip,
   after : Chip,
@@ -433,6 +421,36 @@ fn alignment_threshold_sweep_analysis(
     _,
     deltas,
   ) => {
+    if include_direction {
+      // Signed ranks are monotone in delta and encode all positive thresholds.
+      // Bin zero is never read when taking the suffix sums.
+      let mut smallest_rank = size
+      let mut largest_rank = -size
+      let mut weakest = size
+      for i, delta in deltas {
+        let bin = thresholds_met(thresholds, ordered, delta.abs())
+        let sign = if delta < 0.0 { -1 } else { 1 }
+        let rank = bin * sign
+        signed_bins[i][bin] += sign
+        weakest = weakest.min(bin)
+        smallest_rank = smallest_rank.min(rank)
+        largest_rank = largest_rank.max(rank)
+      }
+      certain[weakest] += 1
+      possible[smallest_rank.abs().max(largest_rank.abs())] += 1
+      opposite[largest_rank.min(-smallest_rank).max(0)] += 1
+      signed_bins[offsets_count][smallest_rank.abs()] += if smallest_rank < 0 {
+        -1
+      } else {
+        1
+      }
+      signed_bins[offsets_count + 1][largest_rank.abs()] += if largest_rank < 0 {
+        -1
+      } else {
+        1
+      }
+      return
+    }
     let mut minimum_magnitude = deltas[0].abs()
     let mut smallest_delta = deltas[0]
     let mut largest_delta = deltas[0]
@@ -452,24 +470,6 @@ fn alignment_threshold_sweep_analysis(
       ordered,
       largest_delta.min(-smallest_delta).max(0.0),
     )] += 1
-    if include_direction {
-      for i, delta in deltas {
-        add_signed_threshold_bin(signed_bins[i], thresholds, ordered, delta)
-      }
-      // The verdict is monotone in delta for every fixed positive cutoff.
-      add_signed_threshold_bin(
-        signed_bins[offsets_count],
-        thresholds,
-        ordered,
-        smallest_delta,
-      )
-      add_signed_threshold_bin(
-        signed_bins[offsets_count + 1],
-        thresholds,
-        ordered,
-        largest_delta,
-      )
-    }
   })
   let width = window.col1 - window.col0
   let height = window.row1 - window.row0

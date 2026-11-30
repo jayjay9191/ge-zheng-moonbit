@@ -673,4 +673,15 @@ test "Nanjing nine-position sweep of 25 NDVI thresholds" (b : @bench.T) {
     }
     b.keep(sweep.rows)
   })
+  b.bench(name="scan once with signed bounds", fn() {
+    let result = alignment_threshold_sweep_with_direction(
+      before,
+      after,
+      thresholds,
+      include_diagonals=true,
+    ) catch {
+      _ => abort("benchmark fixture failed")
+    }
+    b.keep(result)
+  })
 }

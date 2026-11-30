@@ -782,6 +782,32 @@ test "alignment directional sweep preserves signed scopes and repeated cutoffs" 
 }
 
 ///|
+test "signed sweep includes opposite changes exactly at an inclusive cutoff" {
+  let before = alignment_fixture(3, 3)
+  let after = alignment_fixture(3, 3)
+  after.red[0] = 32000
+  after.nir[8] = 32000
+  let cutoff = 132000.0 / 412000.0
+  let (sweep, signed) = @lib.alignment_threshold_sweep_with_direction(
+    before,
+    after,
+    [cutoff, 2.0, 0.3, cutoff],
+    include_diagonals=true,
+  )
+  assert_eq(sweep.rows.map(row => row.bounds.opposite_direction), [1, 0, 1, 1])
+  assert_eq(sweep.rows.map(row => row.bounds.certain_change_m2), [
+    0L, 0L, 0L, 0L,
+  ])
+  assert_eq(sweep.rows.map(row => row.bounds.possible_change_m2), [
+    900L, 0L, 900L, 900L,
+  ])
+  assert_eq(
+    signed.map(row => (row.aligned_net, row.shared_minimum, row.shared_maximum)),
+    [(0, -1, 1), (0, 0, 0), (0, -1, 1), (0, -1, 1)],
+  )
+}
+
+///|
 fn alignment_fixture(width : Int32, height : Int32) -> @lib.Chip {
   let size = width * height
   {
