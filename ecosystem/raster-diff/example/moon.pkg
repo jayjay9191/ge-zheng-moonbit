@@ -1,0 +1,5 @@
+import {
+  "jayjay9191/gridproof-raster-diff" @diff,
+}
+
+pkgtype(kind: "executable")

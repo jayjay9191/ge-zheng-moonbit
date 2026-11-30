@@ -1,0 +1,35 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "jayjay9191/gridproof-raster-diff"
+
+import {
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub fn compare_cells(Int32, Int32, ArrayView[Int32], ArrayView[Int32], omit_reference_nodata? : Bool) -> RasterDiff raise RasterDiffError
+
+// Errors
+#derive(@debug.Debug)
+pub suberror RasterDiffError {
+  Invalid(String)
+}
+
+// Types and methods
+pub(all) struct CellMismatch {
+  row : Int32
+  column : Int32
+  expected : Int32
+  actual : Int32
+}
+
+pub(all) struct RasterDiff {
+  matrix : Array[Int32]
+  compared : Int32
+  skipped : Int32
+  mismatches : Int32
+  first : CellMismatch?
+}
+
+// Type aliases
+
+// Traits

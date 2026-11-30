@@ -39,6 +39,20 @@ jobs:
         run: moon test --target native
       - name: Verify the library on Wasm GC
         run: moon test --target wasm-gc
+      - name: Test the independent raster-diff module
+        working-directory: ecosystem/raster-diff
+        run: |
+          export PATH="$HOME/.moon/bin:$PATH"
+          moon test --target native
+          moon test --target js
+          moon test --target wasm-gc
+          moon run --target js example
+          moon package
+      - uses: actions/upload-artifact@v4
+        with:
+          name: raster-diff-module-0.1.0
+          path: ecosystem/raster-diff/_build/publish/*.zip
+          if-no-files-found: error
       - name: Smoke test the published Mooncakes package
         run: |
           export PATH="$HOME/.moon/bin:$PATH"

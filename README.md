@@ -9,6 +9,8 @@
 
 [下载离线试用包](https://github.com/jayjay9191/ge-zheng-moonbit/releases/download/v0.3.6/gridproof-offline-v0.3.6.zip) · [安装与复跑](#安装与复跑) · [MoonBit 核心算法](alignment.mbt) · [GitHub CI](https://github.com/jayjay9191/ge-zheng-moonbit/actions/workflows/verify.yml)
 
+**[栅格差分子包 0.1.0](ecosystem/raster-diff/README.md)**。比较两张分类栅格，返回混淆矩阵和首个差异坐标，支持 Native、JavaScript 与 Wasm GC。
+
 ## 第一次复跑 · 一像元错位会改变结论吗
 
 在源码根目录运行下面的命令。只用南京的两期裁片与同一套 QA，比较三个阈值下的原位净变化和九种整图统一偏移的净变化范围。
