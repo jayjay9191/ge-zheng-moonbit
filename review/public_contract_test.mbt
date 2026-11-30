@@ -739,6 +739,140 @@ test "alignment threshold sweep preserves repeated cutoffs and matches individua
 }
 
 ///|
+fn alignment_fixture(width : Int32, height : Int32) -> @lib.Chip {
+  let size = width * height
+  {
+    scene: "alignment-fixture",
+    date: "2024-09-09",
+    epsg: 32650,
+    x: 300000,
+    y: 3500000,
+    width,
+    height,
+    cell: 30,
+    red: Array::make(size, 20000),
+    nir: Array::make(size, 20000),
+    qa: Array::make(size, 0),
+    saturation: Array::make(size, 0),
+  }
+}
+
+///|
+test "alignment boundary shares coverage across diagonals and takes an inclusive floor" {
+  let before = alignment_fixture(4, 4)
+  let after = {
+    ..alignment_fixture(4, 4),
+    scene: "alignment-later",
+    date: "2024-09-25",
+    nir: Array::make(16, 35000),
+  }
+  after.qa[0] = 8
+  after.saturation[15] = 2048
+  let (stress, _, net) = @lib.alignment_stress_with_direction(
+    before,
+    after,
+    0.15,
+    include_diagonals=true,
+    min_coverage=0.5,
+  )
+  assert_eq((stress.valid, stress.valid_fraction), (2, 0.5))
+  assert_eq(stress.stability, [-2, 1, 1, -2])
+  assert_eq(
+    (net.shared_minimum, net.pixelwise_minimum, net.pixelwise_maximum),
+    (2, 2, 2),
+  )
+  let sweep = @lib.alignment_threshold_sweep(
+    before,
+    after,
+    [0.15],
+    include_diagonals=true,
+    min_coverage=0.5,
+  )
+  assert_eq((sweep.valid, sweep.rows[0].bounds.certain_change_m2), (2, 1800L))
+  let rejected = try {
+    ignore(
+      @lib.alignment_threshold_sweep(
+        before,
+        after,
+        [0.15],
+        include_diagonals=true,
+        min_coverage=0.5000000000000001,
+      ),
+    )
+    false
+  } catch {
+    @lib.Invalid(message) => message.contains("2/4 is below minimum")
+  }
+  assert_true(rejected)
+  let direct = @lib.alignment_threshold_sweep(
+    before,
+    after,
+    [0.15],
+    include_diagonals=true,
+    screen_qa=false,
+    min_coverage=1.0,
+  )
+  assert_eq((direct.valid, direct.rows[0].bounds.certain_change_m2), (4, 3600L))
+}
+
+///|
+test "alignment boundary separates overlapping rasters from a valid offset window" {
+  let before = alignment_fixture(4, 4)
+  let after = {
+    ..alignment_fixture(4, 4),
+    scene: "alignment-shifted",
+    date: "2024-09-25",
+    x: before.x + 30,
+    y: before.y + 30,
+  }
+  let (stress, _, _) = @lib.alignment_stress_with_direction(before, after, 0.15)
+  assert_eq(
+    (stress.x, stress.y, stress.width, stress.height),
+    (300060, 3500000, 2, 2),
+  )
+  assert_eq(stress.stability, [0, 0, 0, 0])
+  let edge_only = { ..after, x: before.x + 90, }
+  assert_true(@lib.compare(before, edge_only, 0.15).valid > 0)
+  let rejected = try {
+    ignore(@lib.alignment_stress(before, edge_only, 0.15))
+    false
+  } catch {
+    @lib.Invalid(message) => message.contains("no common footprint")
+  }
+  assert_true(rejected)
+}
+
+///|
+test "alignment boundary distinguishes rigid and independent extrema for loss" {
+  let before = alignment_fixture(4, 3)
+  let after = {
+    ..alignment_fixture(4, 3),
+    scene: "alignment-later",
+    date: "2024-09-25",
+  }
+  // A single dark after-pixel can be matched by either center, never both under one shift.
+  after.nir[5] = 8000
+  let (stress, bounds, net) = @lib.alignment_stress_with_direction(
+    before, after, 0.15,
+  )
+  assert_eq(stress.stability, [2, 2])
+  assert_eq((bounds.certain_change_m2, bounds.possible_change_m2), (0L, 1800L))
+  assert_eq(
+    (net.aligned_net, net.shared_minimum, net.shared_maximum),
+    (-1, -1, 0),
+  )
+  assert_eq((net.pixelwise_minimum, net.pixelwise_maximum), (-2, 0))
+  let uniform = { ..after, nir: Array::make(12, 8000), }
+  let (_, _, uniform_net) = @lib.alignment_stress_with_direction(
+    before, uniform, 0.15,
+  )
+  assert_eq(
+    (uniform_net.pixelwise_minimum, uniform_net.pixelwise_maximum),
+    (-2, -2),
+  )
+}
+
+///|
 test "decimal NDVI changes at the inclusive cutoff survive scaled reflectance" {
   // These digital numbers give exactly 11/100 and 33/100 after scaling.
   let first : @lib.Chip = {

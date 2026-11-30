@@ -349,6 +349,51 @@ def verify_synthetic_pairs():
     print("PASS 48 seeded synthetic pairs x 5 thresholds against independent Fraction bounds")
 
 
+def verify_alignment_boundaries():
+    before = dict(scene="boundary-before", date="2024-09-09", epsg=32650,
+                  x=300000, y=3500000, width=4, height=4, cell=30,
+                  red=[20000] * 16, nir=[20000] * 16, qa=[0] * 16, saturation=[0] * 16)
+    after = dict(before, scene="boundary-after", date="2024-09-25", nir=[35000] * 16,
+                 qa=[8] + [0] * 15, saturation=[0] * 15 + [2048])
+    with TemporaryDirectory() as temp:
+        a, b = (Path(temp) / f"{name}.json" for name in ("before", "after"))
+        a.write_text(json.dumps(before), encoding="utf-8")
+        b.write_text(json.dumps(after), encoding="utf-8")
+        cross = run(a, b, 0.15, "--shift-stress", "--min-coverage", 1)
+        assert cross["stability"] == [1, 1, 1, 1]
+        square = run(a, b, 0.15, "--shift-stress", "--include-diagonals", "--min-coverage", 0.5)
+        assert square["stability"] == [-2, 1, 1, -2]
+        sweep = run(a, b, "--shift-sweep", "0.15", "--include-diagonals", "--min-coverage", 0.5)
+        assert (sweep["valid"], sweep["valid_fraction"]) == (2, 0.5)
+        assert sweep["rows"][0]["bounds"] == square["pixelwise_change_bounds"]
+        next_fraction = math.nextafter(0.5, math.inf)
+        for mode in ((0.15, "--shift-stress"), ("--shift-sweep", "0.15")):
+            denied = run(a, b, *mode, "--include-diagonals", "--min-coverage", next_fraction, ok=False)
+            assert "2/4 is below minimum" in denied
+        direct = run(a, b, 0.15, "--shift-stress", "--include-diagonals", "--direct", "--min-coverage", 1)
+        assert direct["stability"] == [1, 1, 1, 1]
+        print("PASS alignment coverage accepts exactly 2/4, rejects the next Double and honours direct mode")
+
+        edge = dict(after, x=before["x"] + 90)
+        b.write_text(json.dumps(edge), encoding="utf-8")
+        assert run(a, b, 0.15, "--summary", "--direct")["valid"] == 4
+        assert "no common footprint" in run(a, b, 0.15, "--shift-stress", "--direct", ok=False)
+        print("PASS an overlapping edge remains usable for direct comparison but has no offset footprint")
+
+        narrow = dict(before, height=3, **{
+            band: before[band][:12] for band in ("red", "nir", "qa", "saturation")
+        })
+        dark = dict(narrow, scene="boundary-after", date="2024-09-25")
+        dark["nir"] = [20000] * 5 + [8000] + [20000] * 6
+        a.write_text(json.dumps(narrow), encoding="utf-8")
+        b.write_text(json.dumps(dark), encoding="utf-8")
+        actual = run(a, b, 0.15, "--shift-stress")
+        _, _, scans, _ = reference(narrow, dark, Fraction(3, 20), True, OFFSETS)
+        bounds = verify_direction(actual, scans)
+        assert (bounds["shared_minimum"], bounds["pixelwise_minimum"]) == (-1, -2)
+        print("PASS one dark pixel gives a rigid minimum of -1 and a pixelwise minimum of -2")
+
+
 def main():
     global CLI
     parser = argparse.ArgumentParser(description=__doc__)
@@ -420,6 +465,7 @@ def main():
     if args.geotiff:
         for folder in folders:
             verify_class_geotiff(folder)
+    verify_alignment_boundaries()
     if args.quick:
         return
     verify_cropped_pairs(args)

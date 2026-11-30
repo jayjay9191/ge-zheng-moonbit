@@ -22,6 +22,16 @@ python scripts/verify_shift_stress.py --quick --cli gezheng.js
 从当前源码复跑时，安装 `moonc v1.0.0-rc1` 或更新版，在仓库根目录运行
 `python scripts/verify_shift_stress.py --quick`。
 
+当前源码还包含三个可单独运行的 MoonBit 原生边界测试。
+
+```sh
+moon test review --target native --filter 'alignment boundary*'
+```
+
+测试覆盖对角云和饱和筛选后恰好通过 50% 覆盖门槛、再提高一个 Double 即拒绝，
+以及裁片仍有重叠但缺少偏移所需邻域。第三项用一颗暗像元验证统一偏移最多净减 1，
+逐像元独立选择最多净减 2。从源码运行上方 Python 快速复跑命令也会经 CLI 检查这三个案例。
+
 从 Landsat 整数 DN 推导 NDVI 的分子与分母，计算两期变化时先通分求差，最后一次除法舍入为 Double。
 公开测试用 NDVI 从 0.11 到 0.33 的合成栅格核对 ΔNDVI 恰好为 0.22 的分类，覆盖正反方向、相邻 Double 阈值、逐像元检查和九种取样的错位扫描。可运行 `moon test review --target native`。
 独立验收脚本 `python scripts/verify_analysis.py` 还复算 20×20 合成网格在四档阈值及其相邻 Double 上的 4,800 次分类。
