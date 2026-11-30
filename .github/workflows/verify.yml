@@ -29,7 +29,7 @@ jobs:
           test "${compiler%% *}" = 'v1.0.0-rc1+3c0520448'
           moon check --target js
           moon build --release --target js
-      - name: Verify clean build and three published ArcGIS baselines
+      - name: Verify clean build and four ArcGIS baselines
         run: python scripts/verify_local.py
       - name: Verify the packaged Nanjing and Hangzhou replays
         run: |
@@ -61,12 +61,15 @@ jobs:
         run: |
           python -m pip install rasterio
           python scripts/verify_shift_stress.py --geotiff
+      - name: Build and replay the offline review ZIP
+        run: python scripts/build_offline_review.py
       - uses: actions/upload-artifact@v4
         with:
           name: gridproof-reports
           if-no-files-found: error
           path: |
             gezheng.js
+            _build/gridproof-offline-review.zip
             格证-实测报告.html
             格证-肥东对照报告.html
             results/summary.json

@@ -2,6 +2,7 @@
   "schema": 1,
   "site": "feidong",
   "arcgis_pro": "3.7.1",
+  "classification_source": "arcgis-spatial-analyst",
   "threshold": 0.15,
   "shape": [
     128,

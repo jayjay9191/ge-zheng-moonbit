@@ -38,11 +38,38 @@ def reflectance(bands, screen):
     return np.divide(nir - red, total, out=np.full(red.shape, np.nan), where=good)
 
 
+def spatial_classes(gis, chip, mode, threshold, nodata):
+    from arcpy.sa import BitwiseAnd, Con
+
+    def ndvi(scene):
+        bands = ("red", "nir", "qa", "saturation")
+        red, nir, qa, saturation = [
+            arcpy.Raster(str(gis / f"scene-{scene}-{band}.tif")) for band in bands
+        ]
+        red, nir = (layer * 0.0000275 - 0.2 for layer in (red, nir))
+        total = red + nir
+        valid = (red >= 0) & (red <= 1) & (nir >= 0) & (nir <= 1) & (total > 0)
+        if mode == "screened":
+            valid = valid & (BitwiseAnd(qa, 63) == 0) & (BitwiseAnd(saturation, 0x818) == 0)
+        return Con(valid, (nir - red) / total)
+
+    path = gis / f"{mode}-spatial-class.tif"
+    with arcpy.EnvManager(workspace=str(gis)):
+        delta = ndvi(2) - ndvi(1)
+        classes = Con(delta >= threshold, 1, Con(delta <= -threshold, -1, 0))
+        classes.save(str(path))
+    return read_raster(path, chip, nodata)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--site", choices=("chaohu", "feidong", "nanjing", "hangzhou"), default="feidong")
     parser.add_argument("--output-dir", type=Path, help="Directory for ArcGIS rasters and verification.json")
+    parser.add_argument("--spatial-analyst", action="store_true",
+                        help="Independently classify both QA modes with Esri Map Algebra")
     args = parser.parse_args()
+    if args.spatial_analyst and arcpy.CheckExtension("Spatial") != "Available":
+        parser.error("--spatial-analyst requires an available Spatial Analyst license")
     data = ROOT / "data"
     if args.site != "chaohu":
         data = data / args.site
@@ -68,6 +95,7 @@ def main():
         "schema": 1,
         "site": args.site,
         "arcgis_pro": arcpy.GetInstallInfo()["Version"],
+        "classification_source": "arcgis-spatial-analyst" if args.spatial_analyst else "arcgis-raster-numpy-float64",
         "threshold": 0.15,
         "shape": [chip["height"], chip["width"]],
         "origin": [chip["x"], chip["y"]],
@@ -103,6 +131,10 @@ def main():
         count.update(gain_m2=count["gain"] * chip["cell"] ** 2, loss_m2=count["loss"] * chip["cell"] ** 2)
         assert all(count[k] == int(moonbit[k]) for k in count)
         class_raster = read_raster(gis / f"{name}-ndvi-class.tif", chip, nodata)
+        if args.spatial_analyst:
+            spatial = spatial_classes(gis, chip, name, proof["threshold"], nodata)
+            np.testing.assert_array_equal(spatial, class_raster)
+            class_raster = spatial
         pixels = np.where(class_raster == nodata, 0, class_raster + 2).astype("uint8").tobytes()
         proof[name] = {
             **count,
@@ -125,6 +157,8 @@ def main():
                       "screened_delta": float(delta[row, col]) if good[row, col] else None}
     report = json.dumps(proof, indent=2) + "\n"
     (gis / "verification.json").write_text(report, encoding="utf-8")
+    if args.spatial_analyst:
+        arcpy.management.ClearWorkspaceCache(str(gis))
     print(report, end="")
 
 

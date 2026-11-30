@@ -4,7 +4,7 @@
 在计算植被指数变化前，先检查两期栅格是否落在同一网格，再剔除云、阴影、雪、饱和和无数据像元。输出共同有效率、阈值上下的变化面积、逐像元差值以及排除原因。首版面向北向、30 米、同一 WGS84 UTM 分区的 Landsat 8/9 Collection 2 Level-2 裁片。
 
 - **200 项手写测试**，另有 4 项基准测试。库接口用例覆盖裁片、QA、浮点临界和空间偏移。
-- **4 地、每地 2 期 Landsat 裁片**。四地有 Python 独立复跑。四地 ArcGIS Pro 基线覆盖两种 QA 模式，131,072 个分类像元在 CI 中逐个对照。
+- **4 地、每地 2 期 Landsat 裁片**。四地有 Python 独立复跑。四地 ArcGIS Pro Spatial Analyst 基线覆盖两种 QA 模式，131,072 个分类像元在 CI 中逐个对照。
 - [一分钟演示](docs/feidong-60s.mp4) · [Mooncakes 0.3.6](https://mooncakes.io/docs/jayjay9191/ge-zheng-moonbit) · [自动复跑](#第一次复跑--一像元错位会改变结论吗)
 
 [下载离线试用包](https://github.com/jayjay9191/ge-zheng-moonbit/releases/download/v0.3.6/gridproof-offline-v0.3.6.zip) · [安装与复跑](#安装与复跑) · [MoonBit 核心算法](alignment.mbt) · [GitHub CI](https://github.com/jayjay9191/ge-zheng-moonbit/actions/workflows/verify.yml)
@@ -544,11 +544,11 @@ CLI 可用 `--min-coverage 0.70` 设门槛。肥东样例的共同有效覆盖�
 
 ### ArcGIS Pro 复算
 
-在源码根目录运行 `python scripts/verify_local.py`，重建 CLI 并比较四地归档分类。
+在源码根目录运行 `python scripts/verify_local.py`，重建 CLI 并比较四地归档分类。随后可运行 `python scripts/build_offline_review.py`，验证打包的 CLI、四地基线和净变化结果。验收 ZIP 可从 [GitHub Actions](https://github.com/jayjay9191/ge-zheng-moonbit/actions/workflows/verify.yml) 的 `gridproof-reports` 工件下载。
 
 数值阈值固定为 0.15。[巢湖基线](docs/chaohu-arcgis.json) · [肥东基线](docs/feidong-arcgis.json) · [南京基线](docs/nanjing-arcgis.json) · [杭州基线](docs/hangzhou-arcgis.json)。
 
-每份基线绑定两期输入 SHA-256、网格原点、坐标系和格网尺寸，保存两种 QA 模式的逐像元分类。CI 对照像元、总数和变化面积。发现分类差异时，脚本会报告受影响像元数和第一个错误的行列。已归档的基线可离线复跑，重新生成基线需要 ArcGIS Pro。
+每份基线绑定两期输入 SHA-256、网格原点、坐标系和格网尺寸，保存两种 QA 模式的逐像元分类。CI 对照像元、总数和变化面积。发现分类差异时，脚本会报告受影响像元数和第一个错误的行列。已归档的基线可离线复跑，重新生成当前归档需要 ArcGIS Pro 和 Spatial Analyst。使用 `python scripts/verify_arcgis.py --site hangzhou --spatial-analyst` 可从四个输入波段复算。使用 Esri [Con](https://pro.arcgis.com/en/pro-app/latest/tool-reference/spatial-analyst/con-.htm) 和 [BitwiseAnd](https://pro.arcgis.com/en/pro-app/latest/tool-reference/spatial-analyst/bitwise-and.htm) 计算分类，读取 GeoTIFF 后与 NumPy 参考和 MoonBit 的结果对照。
 
 
 源码编译出 `gezheng.js` 后，在 ArcGIS Pro 自带的 Python 环境中从仓库根目录运行 `python scripts/verify_arcgis.py --site nanjing`。脚本回读南京原始波段和输出 GeoTIFF，在两种 QA 模式下逐像元核对 MoonBit 原位分类。报告写在 `results/nanjing/arcgis/verification.json`。[已保存南京报告](docs/nanjing-arcgis.json)

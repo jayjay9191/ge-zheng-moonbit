@@ -47,6 +47,7 @@ def check_arcgis_proof(cli=ROOT / "gezheng.js", sites=tuple(MANIFESTS)):
         archive = json.loads((ROOT / "docs" / f"{site}-arcgis.json").read_bytes())
         paths, chips = load_pair(ROOT, ROOT / MANIFESTS[site])
         assert archive["schema"] == 1 and archive["site"] == site, site
+        assert archive["classification_source"] == "arcgis-spatial-analyst", site
         assert archive["threshold"] == 0.15, site
         assert archive["source_sha256"] == [hashlib.sha256(p.read_bytes()).hexdigest() for p in paths], site
         assert archive["scenes"] == [chip["scene"] for chip in chips], site
