@@ -145,18 +145,16 @@ fn count_thresholds(
 fn unique_thresholds(
   thresholds : Array[Double],
 ) -> (Array[Double], Array[Int32]) {
-  let ordered = Array::makei(thresholds.length(), i => i)
-  ordered.sort_by((a, b) => thresholds[a].compare(thresholds[b]))
+  let ordered = thresholds.copy()
+  ordered.sort()
   let cuts = []
-  let ranks = Array::make(thresholds.length(), 0)
-  for i in ordered {
-    let cut = thresholds[i]
+  for cut in ordered {
     let count = cuts.length()
     if count == 0 || cuts[count - 1] != cut {
       cuts.push(cut)
     }
-    ranks[i] = cuts.length() - 1
   }
+  let ranks = thresholds.map(cut => thresholds_met(cuts, cut) - 1)
   (cuts, ranks)
 }
 

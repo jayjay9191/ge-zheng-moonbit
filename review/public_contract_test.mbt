@@ -1035,9 +1035,11 @@ test "decimal NDVI changes at the inclusive cutoff survive scaled reflectance" {
     assert_eq(@lib.inspect_sources(a, b, cut, 2, 2).class_code, code)
     assert_eq(@lib.inspect_pixel(a, b, result, 2, 2).class_code, code)
     assert_eq(@lib.compare(a, b, next_cut).stable, 9)
-    let sweep = @lib.sensitivity(a, b, [next_cut, cut])
-    assert_eq(sweep.rows[0].counts.stable, 9)
-    assert_eq(sweep.rows[1].counts.gain + sweep.rows[1].counts.loss, 9)
+    let smallest = 1L.reinterpret_as_double()
+    let adjacent = 2L.reinterpret_as_double()
+    let requests = [next_cut, cut, adjacent, next_cut, smallest, cut]
+    let sweep = @lib.sensitivity(a, b, requests)
+    assert_eq(sweep.rows.map(row => row.counts.stable), [9, 0, 0, 9, 0, 0])
     let (stress, _) = @lib.alignment_stress_with_bounds(
       a,
       b,
@@ -1048,11 +1050,12 @@ test "decimal NDVI changes at the inclusive cutoff survive scaled reflectance" {
     let alignment = @lib.alignment_threshold_sweep(
       a,
       b,
-      [cut, next_cut],
+      requests,
       include_diagonals=true,
     )
-    assert_eq(alignment.rows[0].bounds.certain_change_m2, 900L)
-    assert_eq(alignment.rows[1].bounds.possible_change_m2, 0L)
+    let areas = [0L, 900L, 900L, 0L, 900L, 900L]
+    assert_eq(alignment.rows.map(row => row.bounds.certain_change_m2), areas)
+    assert_eq(alignment.rows.map(row => row.bounds.possible_change_m2), areas)
   }
   let transitions = @lib.ndvi_transitions(first, second, [0.11, 0.33])
   assert_eq(transitions.counts, [[0, 0, 0], [0, 0, 9], [0, 0, 0]])

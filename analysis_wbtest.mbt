@@ -676,6 +676,39 @@ test "sweep deduplicates exact thresholds without merging adjacent Doubles" {
 }
 
 ///|
+test "threshold ranks reconstruct repeated and adjacent values against binary-search counts" {
+  let smallest = 1L.reinterpret_as_double()
+  let next = 2L.reinterpret_as_double()
+  let requests = [2.0, next, 0.75, smallest, 0.75, next, 2.0]
+  let (cuts, ranks) = unique_thresholds(requests)
+  assert_eq(cuts, [smallest, next, 0.75, 2.0])
+  assert_eq(ranks.map(rank => cuts[rank]), requests)
+  for value in [0.0, smallest, next, 0.75, 1.99, 2.0] {
+    assert_eq(
+      thresholds_met(cuts, value),
+      cuts.filter(cut => cut <= value).length(),
+    )
+  }
+  let (same, equal_ranks) = unique_thresholds(Array::make(32768, 0.15))
+  assert_eq(same, [0.15])
+  assert_true(equal_ranks.all(rank => rank == 0))
+}
+
+///|
+test "bench threshold preparation with duplicate and distinct requests" (
+  b : @bench.T,
+) {
+  let repeated = Array::makei(65536, i => (i * 37 % 64 + 1).to_double() / 64.0)
+  let distinct = Array::makei(1024, i => (1024 - i).to_double() / 1024.0)
+  b.bench(name="65536 requests and 64 distinct cuts", fn() {
+    b.keep(unique_thresholds(repeated))
+  })
+  b.bench(name="1024 distinct cuts", fn() {
+    b.keep(unique_thresholds(distinct))
+  })
+}
+
+///|
 test "Nanjing nine-position sweep of 25 NDVI thresholds" (b : @bench.T) {
   let before = parse_chip(analysis_fixture("data/nanjing/scene-1.json"))
   let after = parse_chip(analysis_fixture("data/nanjing/scene-2.json"))
