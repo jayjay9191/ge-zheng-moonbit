@@ -89,9 +89,8 @@ fn count_thresholds(
   screen_qa : Bool,
 ) -> Array[ThresholdCounts] {
   let { dx, dy, col0, row0, col1, row1, } = window
-  let size = thresholds.length()
-  let ordered = Array::makei(size, i => i)
-  ordered.sort_by((a, b) => thresholds[a].compare(thresholds[b]))
+  let (cuts, ranks) = unique_thresholds(thresholds)
+  let size = cuts.length()
   let gain_bins = Array::make(size + 1, 0)
   let loss_bins = Array::make(size + 1, 0)
   let mut valid = 0
@@ -113,7 +112,7 @@ fn count_thresholds(
       valid += 1
       let delta = ndvi_difference(before_num, before_den, after_num, after_den)
       let magnitude = if delta < 0.0 { -delta } else { delta }
-      let lo = thresholds_met(thresholds, ordered, magnitude)
+      let lo = thresholds_met(cuts, magnitude)
       if lo > 0 {
         if delta > 0.0 {
           gain_bins[lo] += 1
@@ -123,12 +122,12 @@ fn count_thresholds(
       }
     }
   }
-  let gains = accumulate_threshold_bins(ordered, gain_bins)
-  let losses = accumulate_threshold_bins(ordered, loss_bins)
+  let gains = accumulate_threshold_bins(gain_bins)
+  let losses = accumulate_threshold_bins(loss_bins)
   let overlap = (row1 - row0) * (col1 - col0)
-  Array::makei(size, i => {
-    let gain = gains[i]
-    let loss = losses[i]
+  Array::makei(thresholds.length(), i => {
+    let gain = gains[ranks[i]]
+    let loss = losses[ranks[i]]
     {
       threshold: thresholds[i],
       counts: {
@@ -143,16 +142,31 @@ fn count_thresholds(
 }
 
 ///|
-fn thresholds_met(
+fn unique_thresholds(
   thresholds : Array[Double],
-  ordered : Array[Int32],
-  magnitude : Double,
-) -> Int32 {
+) -> (Array[Double], Array[Int32]) {
+  let ordered = Array::makei(thresholds.length(), i => i)
+  ordered.sort_by((a, b) => thresholds[a].compare(thresholds[b]))
+  let cuts = []
+  let ranks = Array::make(thresholds.length(), 0)
+  for i in ordered {
+    let cut = thresholds[i]
+    let count = cuts.length()
+    if count == 0 || cuts[count - 1] != cut {
+      cuts.push(cut)
+    }
+    ranks[i] = cuts.length() - 1
+  }
+  (cuts, ranks)
+}
+
+///|
+fn thresholds_met(cuts : Array[Double], magnitude : Double) -> Int32 {
   let mut lo = 0
-  let mut hi = ordered.length()
+  let mut hi = cuts.length()
   while lo < hi {
     let mid = lo + (hi - lo) / 2
-    if thresholds[ordered[mid]] <= magnitude {
+    if cuts[mid] <= magnitude {
       lo = mid + 1
     } else {
       hi = mid
@@ -162,18 +176,15 @@ fn thresholds_met(
 }
 
 ///|
-// Sum the bins above each threshold and restore request order, including ties.
-fn accumulate_threshold_bins(
-  ordered : Array[Int32],
-  bins : Array[Int32],
-) -> Array[Int32] {
-  let size = ordered.length()
+// Sum the bins above each distinct threshold in ascending threshold order.
+fn accumulate_threshold_bins(bins : Array[Int32]) -> Array[Int32] {
+  let size = bins.length() - 1
   let result = Array::make(size, 0)
   let mut count = 0
   for offset in 0..<size {
     let i = size - offset - 1
     count += bins[i + 1]
-    result[ordered[i]] = count
+    result[i] = count
   }
   result
 }

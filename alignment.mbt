@@ -395,8 +395,7 @@ fn alignment_threshold_sweep_analysis(
   min_coverage : Double,
   include_direction : Bool,
 ) -> (AlignmentThresholdSweep, Array[AlignmentDirectionBounds]) raise AuditError {
-  let size = thresholds.length()
-  if size == 0 {
+  if thresholds.is_empty() {
     raise Invalid("alignment sweep requires at least one threshold")
   }
   for threshold in thresholds {
@@ -405,8 +404,8 @@ fn alignment_threshold_sweep_analysis(
   validate_coverage(min_coverage)
   let window = alignment_window(before, after)
   let offsets = alignment_offsets(include_diagonals)
-  let ordered = Array::makei(size, i => i)
-  ordered.sort_by((a, b) => thresholds[a].compare(thresholds[b]))
+  let (cuts, ranks) = unique_thresholds(thresholds)
+  let size = cuts.length()
   let certain = Array::make(size + 1, 0)
   let possible = Array::make(size + 1, 0)
   let opposite = Array::make(size + 1, 0)
@@ -428,7 +427,7 @@ fn alignment_threshold_sweep_analysis(
       let mut largest_rank = -size
       let mut weakest = size
       for i, delta in deltas {
-        let bin = thresholds_met(thresholds, ordered, delta.abs())
+        let bin = thresholds_met(cuts, delta.abs())
         let sign = if delta < 0.0 { -1 } else { 1 }
         let rank = bin * sign
         signed_bins[i][bin] += sign
@@ -459,24 +458,16 @@ fn alignment_threshold_sweep_analysis(
       smallest_delta = smallest_delta.min(delta)
       largest_delta = largest_delta.max(delta)
     }
-    certain[thresholds_met(thresholds, ordered, minimum_magnitude)] += 1
-    possible[thresholds_met(
-      thresholds,
-      ordered,
-      smallest_delta.abs().max(largest_delta.abs()),
-    )] += 1
-    opposite[thresholds_met(
-      thresholds,
-      ordered,
-      largest_delta.min(-smallest_delta).max(0.0),
-    )] += 1
+    certain[thresholds_met(cuts, minimum_magnitude)] += 1
+    possible[thresholds_met(cuts, smallest_delta.abs().max(largest_delta.abs()))] += 1
+    opposite[thresholds_met(cuts, largest_delta.min(-smallest_delta).max(0.0))] += 1
   })
   let width = window.col1 - window.col0
   let height = window.row1 - window.row0
   let valid_fraction = shared_coverage(valid, width * height, min_coverage)
-  let lower = accumulate_threshold_bins(ordered, certain)
-  let upper = accumulate_threshold_bins(ordered, possible)
-  let reversals = accumulate_threshold_bins(ordered, opposite)
+  let lower = accumulate_threshold_bins(certain)
+  let upper = accumulate_threshold_bins(possible)
+  let reversals = accumulate_threshold_bins(opposite)
   let sweep = {
     first_scene: before.scene,
     second_scene: after.scene,
@@ -490,20 +481,21 @@ fn alignment_threshold_sweep_analysis(
     qa_screened: screen_qa,
     valid,
     valid_fraction,
-    rows: Array::makei(size, i => {
-      threshold: thresholds[i],
-      bounds: {
-        certain_change_m2: lower[i].to_int64() * 900L,
-        possible_change_m2: upper[i].to_int64() * 900L,
-        opposite_direction: reversals[i],
-      },
+    rows: Array::makei(thresholds.length(), i => {
+      let rank = ranks[i]
+      {
+        threshold: thresholds[i],
+        bounds: {
+          certain_change_m2: lower[rank].to_int64() * 900L,
+          possible_change_m2: upper[rank].to_int64() * 900L,
+          opposite_direction: reversals[rank],
+        },
+      }
     }),
   }
   let directions = if include_direction {
-    let totals = signed_bins.map(bins => {
-      accumulate_threshold_bins(ordered, bins)
-    })
-    Array::makei(size, cut => {
+    let totals = signed_bins.map(accumulate_threshold_bins)
+    let unique_directions = Array::makei(size, cut => {
       let aligned_net = totals[0][cut]
       let mut shared_minimum = aligned_net
       let mut shared_maximum = aligned_net
@@ -520,6 +512,7 @@ fn alignment_threshold_sweep_analysis(
         pixelwise_maximum: totals[offsets_count + 1][cut],
       }
     })
+    ranks.map(rank => unique_directions[rank])
   } else {
     []
   }

@@ -644,6 +644,38 @@ test "NDVI band accounting reconciles retained inflow outflow and gross exchange
 }
 
 ///|
+test "sweep deduplicates exact thresholds without merging adjacent Doubles" {
+  let (before, after) = analysis_pair(true)
+  let cutoff = 0.15
+  let adjacent = (cutoff.reinterpret_as_int64() + 1L).reinterpret_as_double()
+  let distinct = [adjacent, cutoff, 2.0]
+  let cuts = Array::makei(1024, i => distinct[i % distinct.length()])
+  let (sorted, ranks) = unique_thresholds(cuts)
+  assert_eq(sorted, [cutoff, adjacent, 2.0])
+  assert_eq(ranks.map(rank => sorted[rank]), cuts)
+  let (reference, reference_net) = alignment_threshold_sweep_with_direction(
+    before,
+    after,
+    distinct,
+    include_diagonals=true,
+  )
+  let (repeated, repeated_net) = alignment_threshold_sweep_with_direction(
+    before,
+    after,
+    cuts,
+    include_diagonals=true,
+  )
+  let counts = sensitivity(before, after, distinct).rows
+  let repeated_counts = sensitivity(before, after, cuts).rows
+  for i in 0..<cuts.length() {
+    let clean = i % distinct.length()
+    assert_eq(Json(repeated.rows[i]), Json(reference.rows[clean]))
+    assert_eq(Json(repeated_net[i]), Json(reference_net[clean]))
+    assert_eq(Json(repeated_counts[i]), Json(counts[clean]))
+  }
+}
+
+///|
 test "Nanjing nine-position sweep of 25 NDVI thresholds" (b : @bench.T) {
   let before = parse_chip(analysis_fixture("data/nanjing/scene-1.json"))
   let after = parse_chip(analysis_fixture("data/nanjing/scene-2.json"))
