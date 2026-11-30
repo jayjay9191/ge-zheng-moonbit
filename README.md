@@ -3,7 +3,7 @@
 
 在计算植被指数变化前，先检查两期栅格是否落在同一网格，再剔除云、阴影、雪、饱和和无数据像元。输出共同有效率、阈值上下的变化面积、逐像元差值以及排除原因。首版面向北向、30 米、同一 WGS84 UTM 分区的 Landsat 8/9 Collection 2 Level-2 裁片。
 
-[下载离线试用包](https://github.com/jayjay9191/ge-zheng-moonbit/releases/download/v0.3.5/gridproof-offline-v0.3.5.zip) · [安装与复跑](#安装与复跑) · [MoonBit 核心算法](alignment.mbt) · [GitHub CI](https://github.com/jayjay9191/ge-zheng-moonbit/actions/workflows/verify.yml)
+[下载离线试用包](https://github.com/jayjay9191/ge-zheng-moonbit/releases/download/v0.3.6/gridproof-offline-v0.3.6.zip) · [安装与复跑](#安装与复跑) · [MoonBit 核心算法](alignment.mbt) · [GitHub CI](https://github.com/jayjay9191/ge-zheng-moonbit/actions/workflows/verify.yml)
 
 ## 第一次复跑 · 一像元错位会改变结论吗
 
@@ -15,12 +15,12 @@ python scripts/verify_shift_stress.py --quick
 
 结果表给出 0.05、0.15、0.20 三档。**0.15** 这一行，原位净减 **485**，偏移范围为 **−485 至 +32**，说明净变化方向会随取样位置改变。脚本从原始整数波段独立复算，并核对相邻浮点和重复阈值。净变化以像元计，适用于该裁片和所测偏移。
 
-源码回归还用含云掩膜的合成裁片检查东西镜像，核对偏移结果互换、共同有效区和净值界限。CI 另建空白工程，从 Mooncakes 安装已发布的 0.3.5，在 Native、JavaScript 和 Wasm GC 上运行随包提供的公开接口测试。
+源码回归还用含云掩膜的合成裁片检查东西镜像，核对偏移结果互换、共同有效区和净值界限。CI 另建空白工程，从 Mooncakes 安装固定版本，在 Native、JavaScript 和 Wasm GC 上运行随包提供的公开接口测试。
 
 ## 南京与杭州 · 十一月验收
 
-Mooncakes 稳定版为 **0.3.5**。离线验收包包含巢湖、肥东、南京和杭州的裁片及多阈值净变化结果。
-[下载离线验收包](https://github.com/jayjay9191/ge-zheng-moonbit/releases/download/v0.3.5/gridproof-offline-v0.3.5.zip) · [0.3.5 发布说明](https://github.com/jayjay9191/ge-zheng-moonbit/releases/tag/v0.3.5)
+Mooncakes 稳定版为 **0.3.6**。离线验收包包含巢湖、肥东、南京和杭州的裁片、多阈值净变化结果、四地批量清单和南京 ArcGIS 复算记录。
+[下载离线验收包](https://github.com/jayjay9191/ge-zheng-moonbit/releases/download/v0.3.6/gridproof-offline-v0.3.6.zip) · [0.3.6 发布说明](https://github.com/jayjay9191/ge-zheng-moonbit/releases/tag/v0.3.6)
 
 解压后进入包根目录。安装 Node.js 24 和 Python 3.10+ 即可用包内裁片和预编译 CLI 独立复算。
 
@@ -65,7 +65,7 @@ v0.3.0 增加了对角偏移、面积上下界及一次扫描的多阈值曲线�
 在现有 MoonBit 工程中添加发布包。公开 API 见 [Mooncakes](https://mooncakes.io/docs/jayjay9191/ge-zheng-moonbit)。
 
 ```sh
-moon add jayjay9191/ge-zheng-moonbit@0.3.5
+moon add jayjay9191/ge-zheng-moonbit@0.3.6
 ```
 
 v0.3.1 统一 NDVI 临界裕量和见证的距离口径，支持 Float64 GeoTIFF 精度复跑，并固定 MoonBit 1.0 RC1 的 CI 构建。
@@ -437,7 +437,7 @@ CI 对照完整网格验证坐标、类别和差值。
 
 ## 离线验收包
 
-[下载离线验收包](https://github.com/jayjay9191/ge-zheng-moonbit/releases/download/v0.3.5/gridproof-offline-v0.3.5.zip)并解压。包内有预编译的 `gezheng.js`、四地裁片与 SHA-256 来源清单、复跑脚本及源码记录（`SOURCE.txt`）。`sweeps/` 中的四份结果保存了启用 QA 时九种取样的多阈值面积和净变化区间。
+[下载离线验收包](https://github.com/jayjay9191/ge-zheng-moonbit/releases/download/v0.3.6/gridproof-offline-v0.3.6.zip)并解压。包内有预编译的 `gezheng.js`、四地裁片与 SHA-256 来源清单、复跑脚本及源码记录（`SOURCE.txt`）。`sweeps/` 中的四份结果保存了启用 QA 时九种取样的多阈值面积和净变化区间。
 
 [GitHub Actions 自动验收](https://github.com/jayjay9191/ge-zheng-moonbit/actions/workflows/verify.yml)
 

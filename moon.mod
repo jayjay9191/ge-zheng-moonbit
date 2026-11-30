@@ -1,6 +1,6 @@
 name = "jayjay9191/ge-zheng-moonbit"
 
-version = "0.3.5"
+version = "0.3.6"
 
 preferred_target = "js"
 
