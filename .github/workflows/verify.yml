@@ -44,7 +44,7 @@ jobs:
           export PATH="$HOME/.moon/bin:$PATH"
           # Use a published baseline while the source branch may be preparing the next release.
           module=jayjay9191/ge-zheng-moonbit
-          version=0.3.5
+          version=0.3.6
           cd "$(mktemp -d "$RUNNER_TEMP/mooncakes-consumer.XXXXXX")"
           printf 'name = "review/registry-consumer"\nversion = "0.1.0"\n' > moon.mod
           moon add "$module@$version"
