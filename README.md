@@ -37,7 +37,7 @@ python scripts/verify_shift_stress.py --site hangzhou --cli gezheng.js --saved-s
 从当前源码复跑时，安装 `moonc v1.0.0-rc1` 或更新版，在仓库根目录运行
 `python scripts/verify_shift_stress.py --quick`。
 
-当前源码还包含三个可单独运行的 MoonBit 原生边界测试。
+源码中的 200 个手写 MoonBit 测试覆盖裁片输入、QA 位掩膜、阈值精度、空间索引、NDVI 转移和偏移净变化。使用 `moon test --target js` 运行全套，用 `moon test review --target native` 或 `moon test review --target wasm-gc` 运行 155 个外部接口测试。以下命令可单独运行三个偏移边界测试。
 
 ```sh
 moon test review --target native --filter 'alignment boundary*'

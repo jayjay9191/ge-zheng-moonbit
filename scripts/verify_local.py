@@ -88,6 +88,15 @@ def check_batch():
         for invalid in ("[]", "{}", "["):
             manifest.write_text(invalid, encoding="utf-8")
             assert execute("--batch", manifest, cuts).returncode == 2
+        manifest.write_text('[{"id":"first","id":"second","before":"a","after":"b"}]', encoding="utf-8")
+        assert execute("--batch", manifest, cuts).returncode == 2
+        manifest.write_text(json.dumps([missing, 7]), encoding="utf-8")
+        rejected = execute("--batch", manifest, cuts)
+        assert rejected.returncode == 1, rejected.stdout + rejected.stderr
+        outcomes = json.loads(rejected.stdout)
+        assert (outcomes["succeeded"], outcomes["failed"]) == (0, 2)
+        assert [row["id"] for row in outcomes["rows"]] == ["missing", "row 2"]
+        assert all("error" in row for row in outcomes["rows"])
         assert execute("--batch", official, "0.15,0").returncode == 2
     print("PASS mixed four-site batch matches single-pair output and retains the failed row")
 

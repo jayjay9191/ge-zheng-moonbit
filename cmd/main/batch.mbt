@@ -45,7 +45,7 @@ fn run_batch(args : Array[String], start : Int32) -> Unit {
       fail("NDVI thresholds must be finite and in (0, 2]")
     }
     let requests : Array[Json] = @json.from_json(
-      @json.parse(read_utf8(args[start + 1])),
+      @json.parse(read_utf8(args[start + 1]), reject_duplicate_keys=true),
     )
     if requests.is_empty() {
       fail("batch requires at least one pair")
