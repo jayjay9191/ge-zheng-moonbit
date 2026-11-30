@@ -23,7 +23,7 @@ REPLAY = (
 def pack(output):
     commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
     files = [
-        "gezheng.js", "LICENSE", "data/shift-batch.json",
+        "gezheng.js", "LICENSE", "data/shift-batch.json", "docs/verification-report.md",
         "格证-实测报告.html", "格证-肥东对照报告.html",
         "scripts/source_manifest.py", "scripts/verify_arcgis_baselines.py",
         "scripts/verify_shift_stress.py",

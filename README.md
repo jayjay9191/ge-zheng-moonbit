@@ -5,11 +5,13 @@
 
 - **200 项手写测试**，另有 4 项基准测试。库接口用例覆盖裁片、QA、浮点临界和空间偏移。
 - **4 地、每地 2 期 Landsat 裁片**。四地有 Python 独立复跑。四地 ArcGIS Pro Spatial Analyst 基线覆盖两种 QA 模式，131,072 个分类像元在 CI 中逐个对照。
-- [一分钟演示](docs/feidong-60s.mp4) · [Mooncakes 0.3.6](https://mooncakes.io/docs/jayjay9191/ge-zheng-moonbit) · [自动复跑](#第一次复跑--一像元错位会改变结论吗)
+- [一分钟演示](docs/feidong-60s.mp4) · [GitHub v0.4.0](https://github.com/jayjay9191/ge-zheng-moonbit/releases/tag/v0.4.0) · [Mooncakes 0.3.6](https://mooncakes.io/docs/jayjay9191/ge-zheng-moonbit) · [自动复跑](#第一次复跑--一像元错位会改变结论吗)
 
-[下载离线试用包](https://github.com/jayjay9191/ge-zheng-moonbit/releases/download/v0.3.6/gridproof-offline-v0.3.6.zip) · [安装与复跑](#安装与复跑) · [MoonBit 核心算法](alignment.mbt) · [GitHub CI](https://github.com/jayjay9191/ge-zheng-moonbit/actions/workflows/verify.yml)
+[下载离线试用包](https://github.com/jayjay9191/ge-zheng-moonbit/releases/download/v0.4.0/gridproof-offline-v0.4.0.zip) · [四地逐像元验证报告](docs/verification-report.md) · [安装与复跑](#安装与复跑) · [MoonBit 核心算法](alignment.mbt) · [GitHub CI](https://github.com/jayjay9191/ge-zheng-moonbit/actions/workflows/verify.yml)
 
 **[栅格差分子包 0.1.0](ecosystem/raster-diff/README.md)**。比较两张分类栅格，返回混淆矩阵和首个差异坐标，支持 Native、JavaScript 与 Wasm GC。
+
+[64 秒验收演示](docs/demo/gridproof-review-64s.mp4) · [GIF 预览](docs/demo/gridproof-preview.gif)
 
 ## 第一次复跑 · 一像元错位会改变结论吗
 
@@ -26,7 +28,7 @@ python scripts/verify_shift_stress.py --quick
 ## 南京与杭州 · 十一月验收
 
 Mooncakes 稳定版为 **0.3.6**。离线验收包包含巢湖、肥东、南京和杭州的裁片、多阈值净变化结果、四地批量清单和南京 ArcGIS 复算记录。
-[下载离线验收包](https://github.com/jayjay9191/ge-zheng-moonbit/releases/download/v0.3.6/gridproof-offline-v0.3.6.zip) · [0.3.6 发布说明](https://github.com/jayjay9191/ge-zheng-moonbit/releases/tag/v0.3.6)
+[下载离线验收包](https://github.com/jayjay9191/ge-zheng-moonbit/releases/download/v0.4.0/gridproof-offline-v0.4.0.zip) · [0.4.0 发布说明](https://github.com/jayjay9191/ge-zheng-moonbit/releases/tag/v0.4.0)
 
 解压后进入包根目录。安装 Node.js 24 和 Python 3.10+ 即可用包内裁片和预编译 CLI 独立复算。
 
@@ -443,7 +445,7 @@ CI 对照完整网格验证坐标、类别和差值。
 
 ## 离线验收包
 
-[下载离线验收包](https://github.com/jayjay9191/ge-zheng-moonbit/releases/download/v0.3.6/gridproof-offline-v0.3.6.zip)并解压。包内有预编译的 `gezheng.js`、四地裁片与 SHA-256 来源清单、复跑脚本及源码记录（`SOURCE.txt`）。`sweeps/` 中的四份结果保存了启用 QA 时九种取样的多阈值面积和净变化区间。
+[下载离线验收包](https://github.com/jayjay9191/ge-zheng-moonbit/releases/download/v0.4.0/gridproof-offline-v0.4.0.zip)并解压。包内有预编译的 `gezheng.js`、四地裁片与 SHA-256 来源清单、复跑脚本及源码记录（`SOURCE.txt`）。`sweeps/` 中的四份结果保存了启用 QA 时九种取样的多阈值面积和净变化区间。
 
 [GitHub Actions 自动验收](https://github.com/jayjay9191/ge-zheng-moonbit/actions/workflows/verify.yml)
 
