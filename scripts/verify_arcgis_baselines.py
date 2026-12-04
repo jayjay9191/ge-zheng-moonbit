@@ -21,11 +21,14 @@ MANIFESTS = {
 
 def compare_pixels(result, baseline, label):
     """Check shape and every pixel, and locate the first mismatch even with equal counts."""
+    if not __debug__:
+        raise RuntimeError("enable Python assertions for ArcGIS evidence replay")
     shape = result["height"], result["width"]
     expected = zlib.decompress(base64.b64decode(baseline["classes_zlib_base64"], validate=True))
     assert len(expected) == shape[0] * shape[1], (label, "bad baseline length", shape)
     assert hashlib.sha256(expected).hexdigest() == baseline["classes_sha256"], (label, "bad baseline digest")
-    assert all(value in (-2, -1, 0, 1) for value in result["classes"]), (label, "unknown class")
+    assert all(type(value) is int and value in (-2, -1, 0, 1) for value in result["classes"]), (
+        label, "unknown class")
     actual = bytes(value + 2 for value in result["classes"])
     assert len(actual) == len(expected), (label, "unexpected grid length", len(actual), len(expected))
     if actual != expected:
@@ -37,7 +40,11 @@ def compare_pixels(result, baseline, label):
             f"ArcGIS class {expected[first] - 2}, MoonBit class {actual[first] - 2}"
         )
     for key in ("valid", "gain", "loss", "stable", "gain_m2", "loss_m2"):
-        assert int(result[key]) == baseline[key], (label, key, result[key], baseline[key])
+        value, expected_count = result[key], baseline[key]
+        assert type(expected_count) is int, (label, key, expected_count)
+        assert (type(value) is int and value == expected_count
+                or key.endswith("_m2") and type(value) is str and value == str(expected_count)), (
+            label, key, value, expected_count)
     return len(actual)
 
 

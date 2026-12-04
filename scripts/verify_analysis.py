@@ -76,6 +76,38 @@ def reference_critical_margin(pairs, threshold):
     return observed, radius, can_reach_zero(radius, False)
 
 
+def lower_double_boundary(radius, inclusive):
+    lower = float(radius)
+    if Fraction(lower) > radius:
+        lower = nextafter(lower, 0.0)
+    return lower, inclusive and Fraction(lower) == radius
+
+
+def verify_independent_edges():
+    before = dict(scene="edge-before", date="2024-04-18", epsg=32650,
+                  x=300000, y=3500000, width=1, height=1, cell=30,
+                  red=[9500], nir=[9400], qa=[0], saturation=[0])
+    after = dict(before, scene="edge-after", red=[7500], nir=[8500])
+    threshold = 0.01
+    value = Fraction(float(Fraction(-11, 479)))
+    distance = Fraction(threshold) - value
+    lower, attained = lower_double_boundary(distance, True)
+    upper = nextafter(lower, inf)
+    assert not attained and value + Fraction(lower) < Fraction(threshold) <= value + Fraction(upper)
+    with TemporaryDirectory(prefix="independent-endpoints-") as folder:
+        paths = [Path(folder) / name for name in ("before.json", "after.json")]
+        for path, chip in zip(paths, (before, after), strict=True):
+            path.write_text(json.dumps(chip), encoding="utf-8")
+        for ordered in (paths, paths[::-1]):
+            critical = run_pair(ordered, str(threshold), "--critical-margin", threshold="--transitions")
+            assert (critical["margin_infimum"], critical["zero_possible_at_infimum"]) == (lower, False)
+            for radius in (lower, upper):
+                witness = run_pair(ordered, str(threshold), "--margin", repr(radius), "--witness",
+                                   threshold="--transitions")["witness"]
+                assert witness is None if radius == lower else len(witness) == 1
+    print("PASS independent witness endpoints match exact arithmetic on Double readings and margins")
+
+
 def reference_calibration(pairs, threshold, radius):
     before = sorted(a for a, _ in pairs)
     after = sorted(b for _, b in pairs)
@@ -129,7 +161,12 @@ def assert_calibration(row, pairs, threshold, radius):
     if zero is None:
         assert row.get("first_zero_offset") is None
     else:
-        assert abs(row["first_zero_offset"] - float(zero)) < 1e-12
+        reported = Fraction(row["first_zero_offset"])
+        actual_margin = Fraction(row["margin"])
+        assert -actual_margin <= reported <= actual_margin
+        assert sum(int(b + reported >= threshold) - int(a + reported >= threshold)
+                   for a, b in pairs) == 0
+        assert abs(reported - zero) < Fraction("1e-12")
 
 
 def verify_calibration_edges():
@@ -151,11 +188,41 @@ def verify_calibration_edges():
             rows = run_pair(pair, "0", "--calibration-margins", csv, threshold="--transitions")["margins"]
             assert [row["margin"] for row in rows] == margins
             assert [row["observed_net"] for row in rows] == [direction] * len(margins)
-            assert [row.get("first_zero_offset") for row in rows] == [-above, edge, None, None, edge]
+            assert [row.get("first_zero_offset") for row in rows] == [-above, -edge, None, None, -edge]
             bounds = [(0, 1) if radius >= edge else (1, 1) for radius in margins]
             if direction < 0:
                 bounds = [(-upper, -lower) for lower, upper in bounds]
             assert [(row["minimum"], row["maximum"]) for row in rows] == bounds
+        # Exactly -0.55 moves onto the inclusive -0.5 cutoff at +0.05.
+        before.update(red=[9175], nir=[7825])
+        after.update(red=[8500], nir=[8500])
+        for path, chip in zip(paths, (before, after), strict=True):
+            Path(path).write_text(json.dumps(chip), encoding="utf-8")
+        margins = [nextafter(0.05, 0.0), 0.05]
+        for pair, ratios in ((paths, [(Fraction(-11, 20), Fraction(0))]),
+                             (paths[::-1], [(Fraction(0), Fraction(-11, 20))])):
+            rows = run_pair(pair, "-0.5", "--calibration-margins", ",".join(map(repr, margins)),
+                            threshold="--transitions")["margins"]
+            for margin, row in zip(margins, rows, strict=True):
+                assert_calibration(row, ratios, Fraction(-1, 2), Fraction(margin))
+                single = run_pair(pair, "-0.5", "--calibration-margin", repr(margin),
+                                  threshold="--transitions")
+                assert_calibration(single, ratios, Fraction(-1, 2), Fraction(margin))
+        # The displayed offset must replay, even when the true event is
+        # between two representable offsets and subtraction rounds too low.
+        before.update(red=[9000], nir=[8000])
+        after.update(red=[8500], nir=[8500])
+        for path, chip in zip(paths, (before, after), strict=True):
+            Path(path).write_text(json.dumps(chip), encoding="utf-8")
+        cut = Fraction(-1, 2)
+        pairs = [(Fraction(-11, 27), Fraction(0))]
+        for row in (
+            run_pair(paths, "-0.5", "--calibration-margin", "0.15", threshold="--transitions"),
+            *run_pair(paths, "-0.5", "--calibration-margins", "0.15,0.1", threshold="--transitions")["margins"],
+        ):
+            assert_calibration(row, pairs, cut, Fraction(row["margin"]))
+            prior = Fraction(nextafter(row["first_zero_offset"], -inf))
+            assert sum(int(b + prior >= cut) - int(a + prior >= cut) for a, b in pairs) == 1
         invalid = (("0", "--calibration-margins"),
                    ("0", "--calibration-margins", "0,-0.01"),
                    ("0.5", "--calibration-margins", "0,0.5"),
@@ -362,7 +429,7 @@ def main():
             expected_transitions = [[0] * 3 for _ in range(3)]
             expected_land = [[0] * 3 for _ in range(3)]
             cut_counts = [[0, 0] for _ in cuts]
-            bound_cut, margin = Fraction("0.5"), Fraction("0.01")
+            bound_cut, margin = Fraction(0.5), Fraction(0.01)
             bounds = [[0] * 3 for _ in range(2)]
             land_bounds = [[0] * 3 for _ in range(2)]
             signed = [0, 0, 0]
@@ -390,6 +457,7 @@ def main():
                             land_cut_counts[i][0] += up
                             land_cut_counts[i][1] += down
                     # Direct interval extrema from per-pixel rational NDVI, without banding.
+                    a, b = Fraction(float(a)), Fraction(float(b))
                     for direction, (start, finish) in enumerate(((a, b), (b, a))):
                         checks = (start + margin < bound_cut <= finish - margin,
                                   start < bound_cut <= finish,
@@ -486,7 +554,7 @@ def main():
                     print(f"PASS {folder} threshold 0.5 +/- 0.01: up {bounds[0]}, down {bounds[1]}, net {net}")
             for extra, pairs in (((), paired), (("--land-only",), land_pairs)):
                 for radius_text in ("0", "0.02"):
-                    radius = Fraction(radius_text)
+                    radius = Fraction(float(radius_text))
                     actual = run_pair(paths, "0.5", "--calibration-margin", radius_text, *flags, *extra,
                                       threshold="--transitions")
                     assert_calibration(actual, pairs, bound_cut, radius)
@@ -498,12 +566,14 @@ def main():
                                  *flags, *extra, threshold="--transitions")["margins"]
                 for row, query in zip(batch, queries, strict=True):
                     assert row["margin"] == float(query)
-                    assert_calibration(row, pairs, bound_cut, Fraction(query))
+                    assert_calibration(row, pairs, bound_cut, Fraction(float(query)))
                 assert batch[1] == batch[4]
+                # Independent perturbations apply to each Double NDVI reading.
+                pairs = [(Fraction(float(a)), Fraction(float(b))) for a, b in pairs]
                 for tolerance in ("0.01", "0.02"):
                     neutral = run_pair(paths, "0.5", "--margin", tolerance, *flags, *extra,
                                        threshold="--transitions")["neutralization"]
-                    oracle = reference_neutralization(pairs, bound_cut, Fraction(tolerance))
+                    oracle = reference_neutralization(pairs, bound_cut, Fraction(float(tolerance)))
                     assert neutral.get("minimum_changed_pairs") == oracle["minimum_changed_pairs"]
                     for key in ("single_step_pairs", "double_step_pairs"):
                         assert neutral[key] == oracle[key]
@@ -521,7 +591,7 @@ def main():
                         assert len(witness) == minimum
                         seen = set()
                         replay_net = sum(int(b >= bound_cut) - int(a >= bound_cut) for a, b in pairs)
-                        radius = Fraction(tolerance)
+                        radius = Fraction(float(tolerance))
                         # Re-map each cell to both source arrays and replay the listed flips.
                         for change in witness:
                             key = (before["x"] + change["column"] * before["cell"],
@@ -532,6 +602,7 @@ def main():
                             a = reference_pixel(before, ia, screen_qa=not flags)
                             b = reference_pixel(after, ib, screen_qa=not flags)
                             assert a is not None and b is not None
+                            a, b = Fraction(float(a)), Fraction(float(b))
                             if extra:
                                 assert (before["qa"][ia] | after["qa"][ib]) & 128 == 0
                             action = change["flip"]
@@ -566,10 +637,10 @@ def main():
                 analytical = run_pair(paths, "0.5", "--critical-margin", *flags, *extra,
                                       threshold="--transitions")
                 nominal, radius, attained = reference_critical_margin(pairs, bound_cut)
+                lower, reachable = lower_double_boundary(radius, attained)
                 assert analytical["valid"] == len(pairs)
                 assert analytical["observed_net"] == nominal
-                assert abs(analytical["margin_infimum"] - float(radius)) < 1e-13
-                assert analytical["zero_possible_at_infimum"] is attained
+                assert (analytical["margin_infimum"], analytical["zero_possible_at_infimum"]) == (lower, reachable)
                 if not flags and not extra:
                     print(f"PASS {folder} critical margin: {float(radius):.10f}, inclusive: {attained}")
                     if folder == "data/feidong":
@@ -584,8 +655,7 @@ def main():
                             if expected is None:
                                 assert actual is None
                             else:
-                                assert abs(actual["margin"] - float(expected[0])) < 1e-12
-                                assert actual["attained"] == expected[1]
+                                assert (actual["margin"], actual["attained"]) == lower_double_boundary(*expected)
                             print(f"PASS pair budget {cap}: {actual}")
                             if actual is not None:
                                 exact = actual["margin"]
@@ -626,7 +696,7 @@ def main():
                         run_pair(paths, "0.5", "--pair-budget", "162", "--margin", "0.02", threshold="--transitions", success=False)
                 expected = []
                 for value in text_margins.split(","):
-                    tolerance = Fraction(value)
+                    tolerance = Fraction(float(value))
                     net = [
                         sum(int(b - tolerance >= bound_cut) - int(a + tolerance >= bound_cut) for a, b in pairs),
                         sum(int(b >= bound_cut) - int(a >= bound_cut) for a, b in pairs),
@@ -719,6 +789,7 @@ def main():
     print(f"PASS independent Fraction replay: {compared:,} pixel comparisons; max delta error {max_error:.3g}")
     verify_shifted()
     verify_decimal_cutoffs()
+    verify_independent_edges()
     verify_region_runs()
     verify_calibration_edges()
     for flags in (("--sweep", "0"), ("--sweep", ""), ("--sweep", "2.01"),

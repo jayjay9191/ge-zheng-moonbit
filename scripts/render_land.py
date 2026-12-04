@@ -10,7 +10,7 @@ direct, screened = (json.loads((folder / f"{key}.json").read_bytes()) for key in
 sources = json.loads((ROOT / "data/feidong/sources.json").read_bytes())
 keys = ("width", "height", "classes", "delta", "before_reason", "after_reason")
 payload = {"direct": {key: direct[key] for key in keys},
-           "screened": {key: screened[key] for key in keys}, "example": summary["example"]}
+           "screened": {key: screened[key] for key in keys}, "example": summary.get("example")}
 html = """<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>格证 · 肥东陆地样区</title><link rel="icon" href="data:,">
 <style>
@@ -41,7 +41,7 @@ a{color:#0e6452}.legend{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:13px;
 <div class="maps"><figure><figcaption>直接算 · 不使用 QA 标记</figcaption><canvas id="direct" tabindex="0" aria-label="直接计算分类网格，方向键移动像元"></canvas></figure>
 <figure><figcaption>质检后 · 排除云、阴影等</figcaption><canvas id="screened" tabindex="0" aria-label="质检后分类网格，方向键移动像元"></canvas></figure></div>
 <div class="legend"><span style="--c:#12836b">上升</span><span style="--c:#c16a3f">下降</span><span style="--c:#dce5d0">阈值内</span><span style="--c:#506177">排除</span></div>
-<button id="example" type="button">定位一处被筛除的像元</button><p id="cell" aria-live="polite">点击地图，或聚焦后用方向键查看像元。</p>
+<button id="example" type="button"__EXAMPLE_HIDDEN__>定位一处被筛除的像元</button><p id="cell" aria-live="polite">点击地图，或聚焦后用方向键查看像元。</p>
 <p class="note">质检后的共同有效覆盖 __COVER__，其中两期均未标水的像元占 __LAND__。未标水是 QA 口径。被排除区域不下变化结论，保留的变化仍需结合地面样本解释。</p></section>
 <section class="panel"><table><caption>阈值敏感性 · 像元数</caption><thead><tr><th scope="col">|ΔNDVI|</th><th scope="col">直接算上升 / 下降</th><th scope="col">质检后上升 / 下降</th></tr></thead><tbody>__SENSITIVITY__</tbody></table><p class="note">三档阈值使用相同的共同有效像元。上方地图固定展示 0.15。</p></section>
 <p class="note"><a href="__A__">09-09 影像</a> · <a href="__B__">09-25 影像</a> · <a href="https://www.usgs.gov/landsat-missions/landsat-collection-2-quality-assessment-bands">USGS QA 定义</a></p></main>
@@ -80,7 +80,7 @@ for(const id of ["direct","screened"]){
  });
 
 }
-document.getElementById("example").onclick=()=>select((data.example.row-1)*grid.width+data.example.column-1);
+if(data.example)document.getElementById("example").onclick=()=>select((data.example.row-1)*grid.width+data.example.column-1);
 paint();
 </script></html>"""
 sensitivity_rows = []
@@ -91,6 +91,7 @@ for row in summary["sensitivity"]:
     sensitivity_rows.append("<tr>" + "".join(f"<td>{cell}</td>" for cell in cells) + "</tr>")
 values = {
     "SENSITIVITY": "".join(sensitivity_rows),
+    "EXAMPLE_HIDDEN": " hidden" if payload["example"] is None else "",
     "DGAIN": f"{direct['gain']:,}", "DLOSS": f"{direct['loss']:,}", "DVALID": f"{direct['valid']:,}",
     "SGAIN": f"{screened['gain']:,}", "SLOSS": f"{screened['loss']:,}", "SVALID": f"{screened['valid']:,}",
     "REMOVED": f"{summary['qa_removed']:,}", "ABOVE": f"{summary['qa_removed_above_threshold']:,}",

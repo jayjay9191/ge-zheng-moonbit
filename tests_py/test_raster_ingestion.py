@@ -1,0 +1,138 @@
+"""Offline regression checks for optional GeoTIFF and COG input tools."""
+from hashlib import sha256
+import json
+from pathlib import Path
+import sys
+from tempfile import TemporaryDirectory
+import unittest
+from unittest.mock import MagicMock, Mock, patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+
+try:
+    import rasterio
+    import requests
+except ModuleNotFoundError as error:
+    if error.name not in {"rasterio", "requests"}:
+        raise
+    raise unittest.SkipTest("raster ingestion needs requirements-fetch.txt") from error
+
+import numpy as np
+from rasterio.transform import from_origin
+
+import fetch_landsat as fetch
+from pack_local_tiffs import pack
+
+
+class RasterIngestion(unittest.TestCase):
+    def setUp(self):
+        scratch = TemporaryDirectory()
+        self.addCleanup(scratch.cleanup)
+        self.root = Path(scratch.name)
+
+    def write_band(self, label, samples, *, mask=None, scale=1.0, offset=0.0):
+        path = self.root / f"{label}.tif"
+        with rasterio.open(path, "w", driver="GTiff", width=2, height=1, count=1,
+                           dtype="uint16", crs="EPSG:32650",
+                           transform=from_origin(300000, 3500000, 30, 30)) as dst:
+            dst.write(np.array([samples], dtype=np.uint16), 1)
+            dst.scales, dst.offsets = (scale,), (offset,)
+            if mask is not None:
+                dst.write_mask(np.array([mask], dtype=np.uint8))
+        return path
+
+    def test_keeps_raw_landsat_dn_but_preserves_spectral_mask(self):
+        bands = {
+            "red": self.write_band("red", [8500, 8600], scale=0.0000275, offset=-0.2),
+            "nir": self.write_band("nir", [8700, 8800], mask=[0, 255]),
+            "qa": self.write_band("qa", [0, 128]),
+            "saturation": self.write_band("saturation", [0, 0]),
+        }
+        result = pack("Landsat", "2024-01-01", bands)
+        with self.subTest(band="reflectance"):
+            self.assertEqual(result["red"], [8500, 8600])
+            self.assertEqual(result["nir"], [0, 8800])
+        bands["nir"] = self.write_band("nir-other-scale", [8700, 8800], scale=0.1, offset=0.1)
+        with self.subTest(band="rescaled"), self.assertRaisesRegex(ValueError, "scale or offset"):
+            pack("Landsat", "2024-01-01", bands)
+        bands["nir"] = self.write_band("nir-unmasked", [8700, 8800])
+        bands["qa"] = self.write_band("qa-masked", [0, 128], mask=[0, 255])
+        with self.subTest(band="masked QA"), self.assertRaisesRegex(ValueError, "masked QA"):
+            pack("Landsat", "2024-01-01", bands)
+
+    def test_remote_second_scene_failure_preserves_the_previous_pair(self):
+        scenes = ("LC09_L2SP_121038_20240101_02_T1", "LC09_L2SP_121038_20240201_02_T1")
+        prior = {"scene-1.json": b"original first", "scene-2.json": b"original second",
+                 "sources.json": b"original manifest"}
+        for name, data in prior.items():
+            (self.root / name).write_bytes(data)
+
+        def read_item(url):
+            scene = url.rsplit("/", 1)[-1]
+            i = scenes.index(scene)
+            return dict(id=scene, properties={"proj:epsg": 32650,
+                        "proj:transform": [30, 0, grid_east, 0, -30, 3500000],
+                        "datetime": f"2024-0{i + 1}-01T00:00:00Z"},
+                        assets={name: {"href": f"https://example.invalid/{scene}/{name}"}
+                                for name in fetch.ASSETS.values()})
+
+        def read_band(href, reference, *args):
+            if scenes[1] in href and reject_later:
+                raise OSError("second scene unavailable")
+            return [8500] * (fetch.SIZE ** 2), {"url": href, "window": [0, 0, fetch.SIZE, fetch.SIZE]}
+
+        with patch.object(fetch, "get_json", side_effect=read_item), \
+                patch.object(fetch, "transform", return_value=([301920], [3498080])), \
+                patch.object(fetch, "read_band", side_effect=read_band):
+            grid_east = 300000
+            reject_later = True
+            with self.assertRaisesRegex(OSError, "second scene unavailable"):
+                fetch.fetch(scenes, output=self.root)
+            self.assertEqual({name: (self.root / name).read_bytes() for name in prior}, prior)
+            reject_later = False
+            grid_east = 300000.25
+            with self.assertRaisesRegex(ValueError, "clip origin must be an integer"):
+                fetch.fetch(scenes, output=self.root)
+            self.assertEqual({name: (self.root / name).read_bytes() for name in prior}, prior)
+            grid_east = 300000
+            fetch.fetch(scenes, output=self.root)
+            manifest = json.loads((self.root / "sources.json").read_bytes())
+            self.assertEqual(len(manifest), 2)
+            for entry, scene in zip(manifest, scenes, strict=True):
+                clip = Path(entry["file"]).read_bytes()
+                self.assertEqual(sha256(clip).hexdigest(), entry["sha256"])
+                self.assertEqual(json.loads(clip)["scene"], scene)
+
+    def test_remote_reader_rejects_float_samples(self):
+        path = self.root / "float.tif"
+        open_raster = rasterio.open
+        with open_raster(path, "w", driver="GTiff", width=1, height=1, count=1,
+                         dtype="float32", crs="EPSG:32650",
+                         transform=from_origin(300000, 3500000, 30, 30)) as dst:
+            dst.write(np.array([[0.1]], dtype=np.float32), 1)
+        href = "https://example.invalid/float.tif"
+        with patch.object(fetch, "get_json", return_value={"href": href}), \
+                patch.object(fetch, "SIZE", 1), \
+                patch.object(fetch.rasterio, "open", side_effect=lambda *a, **k: open_raster(path)):
+            with self.assertRaisesRegex(ValueError, "untouched UInt16"):
+                fetch.read_band(href, (32650, 300000, 3500000), "red")
+
+    def test_http_range_refuses_to_join_two_asset_versions(self):
+        def reply(span, etag, content):
+            response = MagicMock(status_code=206, headers={"Content-Range": f"bytes {span}/8", "ETag": etag},
+                                 content=content)
+            response.__enter__.return_value = response
+            return response
+
+        for changed in (False, True):
+            response_etag = '"after"' if changed else '"before"'
+            session = Mock()
+            session.get.side_effect = [reply("0-3", '"before"', b"AAAA"), reply("4-7", response_etag, b"BBBB")]
+            with self.subTest(changed=changed), patch.object(fetch.requests, "Session", return_value=session), \
+                    patch.object(fetch.RangeFile, "block_size", 4), fetch.RangeFile("https://example.invalid") as stream:
+                if changed:
+                    with self.assertRaisesRegex(OSError, "changed between range requests"):
+                        stream.read()
+                else:
+                    self.assertEqual(stream.read(), b"AAAABBBB")
+                self.assertEqual(session.get.call_args_list[1].kwargs["headers"]["If-Range"], '"before"')

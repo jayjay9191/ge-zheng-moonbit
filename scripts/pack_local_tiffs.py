@@ -8,6 +8,22 @@ from pathlib import Path
 import rasterio
 
 
+def read_landsat_band(src, label, *, window=None):
+    if src.count != 1 or src.dtypes[0] != "uint16" or src.nodata not in (None, 0):
+        raise ValueError(f"{label}: expected one untouched UInt16 band with fill value 0")
+    reflectance = label in ("red", "nir")
+    encoding = src.scales[0], src.offsets[0]
+    if encoding != (1.0, 0.0) and not (reflectance and encoding == (0.0000275, -0.2)):
+        raise ValueError(f"{label}: unsupported Landsat scale or offset")
+    values = src.read(1, window=window, masked=True)
+    if reflectance:
+        # In the chip format a zero in either reflectance band is always NoData.
+        return values.filled(0)
+    if values.mask.any():
+        raise ValueError(f"{label}: masked QA pixels cannot be stored as valid bit flags")
+    return values.data
+
+
 def pack(scene, date_text, paths):
     date.fromisoformat(date_text)
     if not scene.strip():
@@ -22,15 +38,13 @@ def pack(scene, date_text, paths):
                     or (t.a, t.b, t.d, t.e) != (30, 0, 0, -30)
                     or floor(t.c) != t.c or floor(t.f) != t.f):
                 raise ValueError(f"{label}: expected a north-up 30 m WGS84 UTM grid")
-            if src.count != 1 or src.dtypes[0] != "uint16" or src.nodata not in (None, 0):
-                raise ValueError(f"{label}: expected one untouched UInt16 band with fill value 0")
             current = (epsg, int(t.c), int(t.f), src.width, src.height)
             if not 1 <= src.width <= 2048 or not 1 <= src.height <= 2048:
                 raise ValueError(f"{label}: crop to at most 2048 × 2048 before packing")
             if grid is not None and current != grid:
                 raise ValueError(f"{label}: all four bands must have identical grids")
             grid = current
-            bands[label] = src.read(1).ravel().tolist()
+            bands[label] = read_landsat_band(src, label).ravel().tolist()
     epsg, x, y, width, height = grid
     return dict(scene=scene, date=date_text, epsg=epsg, x=x, y=y, width=width,
                 height=height, cell=30, **bands)

@@ -317,7 +317,7 @@ moon run cmd/main -- data/feidong/scene-1.json data/feidong/scene-2.json --trans
 
 `ndvi_margin_sweep` 只遍历一次配对栅格，将每次潜在翻转按首个能达到它的容差分桶，累加各桶计算每档净变动，输出首次无法排除零的**已测试容差**。在上面的命令中将 `--margin 0.01` 换成 `--margins 0,0.01,0.02,0.05` 即可复跑。肥东 ±0.01 净变动全为负，±0.02 的上下界为 **−769 至 +111**。巢湖在本次最大容差 ±0.05 仍为 **+1,155 至 +2,373**。Python 从两期像元值逐档独立复算。
 
-`ndvi_critical_margin` 解析求出净变动首次可能到零的容差下确界。在上面的命令中换成 `--critical-margin` 即可复跑。算法按距阈值的距离排序，取能抵消名义净差的第 k 个单像元事件。向上跨过切点允许刚好落在切点，向下则须严格低于切点。距离相同时先计入在边界已经生效的事件。普通容差、多档容差、预算与见证复核都用同一口径：读数与切点以 Double 表示，两者作差时舍入一次。距离等于给定容差时，向上可达，向下不可达。
+`ndvi_critical_margin` 求出净变动首次可能到零的临界容差。在上面的命令中换成 `--critical-margin` 即可复跑。算法按距阈值的距离排序，取能抵消名义净差的第 k 个单像元事件。向上跨过切点允许刚好落在切点，向下则须严格低于切点。普通容差、多档容差、预算与见证复核均以 Double 表示读数、切点和容差，比较时保留它们之间的精确距离。临界距离无法表示时返回紧邻其下的 Double，并标记边界不可达。此时下一个 Double 是最小可回放容差。
 
 肥东在 0.5 阈值下的临界容差约为 **0.0151130138**，边界本身可达到零。巢湖约为 **0.1461263028**，须略高于边界。模型仍假设两期每个有效像元可独立扰动。实现用双精度计算距离，独立 Python 有理数复核八组筛选结果和边界可达性。
 
@@ -337,7 +337,9 @@ moon run cmd/main -- data/feidong/scene-1.json data/feidong/scene-2.json --trans
 源码中的 `--calibration-margins` 对所有容差共用一次像元扫描和一次事件排序。
 闭区间从小到大扩张，每个事件至多纳入一次，输出保留输入顺序和重复容差。
 下界恰好遇到事件时使用变化后的净值，上界事件也计入。复跑脚本用真实裁片和相邻 Double
-分别核对这两种端点。固定 128×128 栅格和 32 个查询的 Native 基准可用以下命令复跑。
+分别核对这两种端点。`first_zero_offset` 给出闭区间内可回放的最小 Double 偏移。
+共同偏移比较原始 DN 得到的精确比值。比值恰好舍入到切点时，零偏移的净值可能与使用 Double NDVI 读数的转移矩阵及独立容差不同。
+固定 128×128 栅格和 32 个查询的 Native 基准可用以下命令复跑。
 
 ```sh
 moon bench --target native --package jayjay9191/ge-zheng-moonbit/review --file public_contract_test.mbt
@@ -539,7 +541,7 @@ CLI 可用 `--min-coverage 0.70` 设门槛。肥东样例的共同有效覆盖�
 
 ### 分析本地 Landsat 裁片
 
-使用 `python scripts/pack_local_tiffs.py --help` 查看如何把本地 SR_B4、SR_B5、QA_PIXEL、QA_RADSAT 变成输入 JSON。应来自同一 Landsat 8/9 Collection 2 Level-2 场景，使用原始 UInt16 值。脚本检查四个 TIFF 的 CRS、分辨率、原点、方向和尺寸，拒绝不一致的波段，保留原始像元。
+使用 `python scripts/pack_local_tiffs.py --help` 查看如何把本地 SR_B4、SR_B5、QA_PIXEL、QA_RADSAT 变成输入 JSON。应来自同一 Landsat 8/9 Collection 2 Level-2 场景，使用原始 UInt16 值。脚本检查四个 TIFF 的 CRS、分辨率、原点、方向和尺寸。反射率掩膜写为填充值 0。反射率波段接受默认比例元数据或 Landsat 标准比例 `0.0000275` 和偏移 `-0.2`，QA 波段保留原始位值并拒绝带掩膜的像元。
 
 ### 轻量汇总
 

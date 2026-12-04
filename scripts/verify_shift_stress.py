@@ -20,6 +20,7 @@ SITES = {
 }
 OFFSETS = [(0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)]
 DIAGONALS = [(dc, dr) for dc in (1, -1) for dr in (1, -1)]
+SAVED_SWEEP_CUTS = (0.10, 0.15, 0.20)
 
 
 def ndvi(chip, index, screen):
@@ -433,6 +434,15 @@ def verify_alignment_boundaries():
         print("PASS one dark pixel gives a rigid minimum of -1 and a pixelwise minimum of -2")
 
 
+def verify_saved_sweep(paths, saved, site):
+    assert tuple(row["threshold"] for row in saved["rows"]) == SAVED_SWEEP_CUTS, (
+        f"{site}: offline sweep must contain exactly the required thresholds {SAVED_SWEEP_CUTS}")
+    cuts = ",".join(map(str, SAVED_SWEEP_CUTS))
+    actual = run(*paths, "--shift-sweep", cuts, "--include-diagonals")
+    assert actual == saved, f"{site}: offline sweep differs from CLI replay"
+    print(f"PASS {site} saved sweep: {len(saved['rows'])} rows match the CLI")
+
+
 def main():
     global CLI
     parser = argparse.ArgumentParser(description=__doc__)
@@ -458,10 +468,7 @@ def main():
         paths, (a, b) = load_pair(ROOT, ROOT / folder / "sources.json")
         if args.saved_sweeps is not None:
             saved = json.loads((args.saved_sweeps / f"{site}.json").read_bytes())
-            cuts = ",".join(str(row["threshold"]) for row in saved["rows"])
-            actual = run(*paths, "--shift-sweep", cuts, "--include-diagonals")
-            assert actual == saved, f"{site}: offline sweep differs from CLI replay"
-            print(f"PASS {site} saved sweep: {len(saved['rows'])} rows match the CLI")
+            verify_saved_sweep(paths, saved, site)
         if folder == SITES["hangzhou"]:
             verify_hangzhou_qa(paths, a, b)
         for screen in (True, False):

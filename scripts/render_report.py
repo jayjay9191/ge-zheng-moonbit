@@ -47,7 +47,7 @@ a{color:#0d6255} footer{color:#58706e;font-size:13px} @media(max-width:620px){.h
 <div class="card">NDVI 下降面积<b id="loss-area">__LOSS__ km²</b></div>
 <div class="card">排除像元<b>__EXCLUDED__</b></div>
 </section>
-<p class="finding"><strong>水体标记影响解读</strong>　NDVI 上升像元中，__WATER_SHARE__ 至少有一期被 QA 标为水体。两期均未标水的 1,141 个有效像元里有 56 个上升、82 个下降（阈值 0.15）。</p>
+<p class="finding"><strong>水体标记影响解读</strong>　__WATER_NOTE__ 两期均未标水的 __LAND_VALID__ 个有效像元里有 __LAND_GAIN__ 个上升、__LAND_LOSS__ 个下降（阈值 0.15）。</p>
 <section class="panel"><h2>同一网格上的两期影像</h2>
 <p class="sub">NDVI 图中浅色代表较低值，深绿代表较高值。点击任意图上的像元查看位置与两期数值。</p>
 <div class="tools"><span>变化阈值</span><button type="button" data-threshold="0.10">0.10</button><button type="button" data-threshold="0.15" aria-pressed="true">0.15</button><button type="button" data-threshold="0.20">0.20</button><label><input type="checkbox" id="land-only"> 仅两期均未标水</label></div>
@@ -116,7 +116,12 @@ draw();
 </script></html>
 """
 
-values = {"WATER_SHARE": f"{(s['gain'] - s['both_nonwater_gain']) / s['gain']:.2%}",
+water_note = "没有达到上升阈值的像元。"
+if s["gain"]:
+    water_share = (s["gain"] - s["both_nonwater_gain"]) / s["gain"]
+    water_note = f"NDVI 上升像元中，{water_share:.2%} 至少有一期被 QA 标为水体。"
+values = {"WATER_NOTE": water_note, "LAND_VALID": f"{s['both_nonwater_valid']:,}",
+          "LAND_GAIN": f"{s['both_nonwater_gain']:,}", "LAND_LOSS": f"{s['both_nonwater_loss']:,}",
           "COVERAGE": f"{s['valid_fraction']:.2%}", "GAIN": f"{int(s['gain_m2']) / 1e6:.3f}",
           "LOSS": f"{int(s['loss_m2']) / 1e6:.3f}", "EXCLUDED": f"{s['excluded']:,}",
           "SAME_VALID": f"{same['valid']:,}", "EXIT": half["exit_code"], "OVERLAP": f"{s['overlap']:,}",

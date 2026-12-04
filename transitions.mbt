@@ -40,6 +40,46 @@ fn validate_ndvi_cut_points(
 }
 
 ///|
+fn visit_ndvi_ratios(
+  before : Chip,
+  after : Chip,
+  screen_qa : Bool,
+  land_only : Bool,
+  min_coverage : Double,
+  visit : (Int32, Int32, Double, Double, Double, Double) -> Unit,
+) -> (Int32, Int32, Int32, Double) raise AuditError {
+  validate_coverage(min_coverage)
+  let { dx, dy, row0, row1, col0, col1, } = common_window(before, after)
+  let mut valid = 0
+  let mut water_excluded = 0
+  for row in row0..<row1 {
+    let first = row * before.width
+    let second = (row - dy) * after.width - dx
+    for col in col0..<col1 {
+      let ia = first + col
+      let (reason_a, before_num, before_den) = pixel(before, ia, screen_qa)
+      if reason_a != 0 {
+        continue
+      }
+      let ib = second + col
+      let (reason_b, after_num, after_den) = pixel(after, ib, screen_qa)
+      if reason_b != 0 {
+        continue
+      }
+      if land_only && water_state(before, ia, after, ib) != 0 {
+        water_excluded += 1
+        continue
+      }
+      visit(row, col, before_num, before_den, after_num, after_den)
+      valid += 1
+    }
+  }
+  let overlap = (row1 - row0) * (col1 - col0)
+  let valid_fraction = shared_coverage(valid, overlap, min_coverage)
+  (overlap, valid, water_excluded, valid_fraction)
+}
+
+///|
 fn visit_ndvi_pairs(
   before : Chip,
   after : Chip,
@@ -48,30 +88,14 @@ fn visit_ndvi_pairs(
   min_coverage : Double,
   visit : (Int32, Int32, Double, Double) -> Unit,
 ) -> (Int32, Int32, Int32, Double) raise AuditError {
-  validate_coverage(min_coverage)
-  let { dx, dy, row0, row1, col0, col1, } = common_window(before, after)
-  let mut valid = 0
-  let mut water_excluded = 0
-  for row in row0..<row1 {
-    for col in col0..<col1 {
-      let ia = row * before.width + col
-      let ib = (row - dy) * after.width + col - dx
-      let (reason_a, before_num, before_den) = pixel(before, ia, screen_qa)
-      let (reason_b, after_num, after_den) = pixel(after, ib, screen_qa)
-      if reason_a != 0 || reason_b != 0 {
-        continue
-      }
-      if land_only && water_state(before, ia, after, ib) != 0 {
-        water_excluded += 1
-        continue
-      }
-      visit(row, col, before_num / before_den, after_num / after_den)
-      valid += 1
-    }
-  }
-  let overlap = (row1 - row0) * (col1 - col0)
-  let valid_fraction = shared_coverage(valid, overlap, min_coverage)
-  (overlap, valid, water_excluded, valid_fraction)
+  visit_ndvi_ratios(before, after, screen_qa, land_only, min_coverage, (
+    row,
+    col,
+    an,
+    ad,
+    bn,
+    bd,
+  ) => visit(row, col, an / ad, bn / bd))
 }
 
 ///|
@@ -285,11 +309,27 @@ pub(all) struct NdviThresholdBounds {
 pub extend NdviThresholdBounds with @json.ToJson::{to_json}
 
 ///|
+// TwoSum keeps the exact difference as a rounded Double and its residual.
+fn ndvi_distance(high : Double, low : Double) -> (Double, Double) {
+  let rounded = high - low
+  let low_part = rounded - high
+  let high_residual = high - (rounded - low_part)
+  let low_residual = 0.0 - low - low_part
+  (rounded, high_residual + low_residual)
+}
+
+///|
+fn ndvi_margin_in_domain(threshold : Double, margin : Double) -> Bool {
+  let (limit, residual) = ndvi_distance(1.0, threshold.abs())
+  margin >= 0.0 && (margin < limit || (margin == limit && residual > 0.0))
+}
+
+///|
 fn validate_ndvi_margin(
   threshold : Double,
   margin : Double,
 ) -> Unit raise AuditError {
-  if !(margin >= 0.0 && threshold - margin > -1.0 && threshold + margin < 1.0) {
+  if !ndvi_margin_in_domain(threshold, margin) {
     raise Invalid(
       "NDVI margin must be nonnegative, with both endpoints inside (-1, 1)",
     )
@@ -297,18 +337,30 @@ fn validate_ndvi_margin(
 }
 
 ///|
-// Use the same rounded distance as the critical-margin and pair-budget sweeps.
-// Moving from the upper band to the lower band requires strictly more than it.
+// Encode reachability as a lower Double and whether that Double is sufficient.
+// A nonrepresentable exact distance is bracketed by consecutive Doubles.
+fn flip_boundary(value : Double, threshold : Double) -> (Double, Bool) {
+  let inclusive = value < threshold
+  let (rounded, residual) = if inclusive {
+    ndvi_distance(threshold, value)
+  } else {
+    ndvi_distance(value, threshold)
+  }
+  if residual < 0.0 {
+    ((rounded.reinterpret_as_uint64() - 1UL).reinterpret_as_double(), false)
+  } else {
+    (rounded, inclusive && residual == 0.0)
+  }
+}
+
+///|
 fn can_flip_at_margin(
   value : Double,
   threshold : Double,
   margin : Double,
 ) -> Bool {
-  if value < threshold {
-    threshold - value <= margin
-  } else {
-    value - threshold < margin
-  }
+  let (lower, attained) = flip_boundary(value, threshold)
+  margin > lower || (margin == lower && attained)
 }
 
 ///|
@@ -577,8 +629,8 @@ pub(all) struct NdviCriticalMargin {
 pub extend NdviCriticalMargin with @json.ToJson::{to_json}
 
 ///|
-/// The break point for attaining zero net change under independent bounded perturbations.
-/// A value at the threshold belongs to the upper band, so downward flips need a strict margin.
+/// Return the lower Double at the boundary for zero net change.
+/// If it cannot attain zero, the next larger Double is the first that can.
 pub fn ndvi_critical_margin(
   before : Chip,
   after : Chip,
@@ -599,17 +651,19 @@ pub fn ndvi_critical_margin(
     land_only,
     min_coverage,
     (_, _, a, b) => {
+      let a_boundary = flip_boundary(a, threshold)
+      let b_boundary = flip_boundary(b, threshold)
       if a >= threshold {
         observed_net -= 1
-        increase.push((a - threshold, false))
+        increase.push(a_boundary)
       } else {
-        decrease.push((threshold - a, true))
+        decrease.push(a_boundary)
       }
       if b >= threshold {
         observed_net += 1
-        decrease.push((b - threshold, false))
+        decrease.push(b_boundary)
       } else {
-        increase.push((threshold - b, true))
+        increase.push(b_boundary)
       }
     },
   )
@@ -874,7 +928,7 @@ pub(all) struct NdviBudgetMargin {
 }
 
 ///|
-/// Return the theoretical boundary for a single pair budget.
+/// Return a replayable boundary for a single pair budget.
 pub fn ndvi_budget_margin(
   before : Chip,
   after : Chip,
@@ -898,6 +952,7 @@ pub fn ndvi_budget_margin(
 ///|
 /// Resolve all requested pair budgets in one distance sweep.
 /// The result keeps input order, including repeated budgets.
+/// A budget has a boundary only if a valid Double margin can attain zero.
 pub fn ndvi_budget_margins(
   before : Chip,
   after : Chip,
@@ -927,17 +982,19 @@ pub fn ndvi_budget_margins(
       a,
       b,
     ) => {
+      let (a_margin, a_attained) = flip_boundary(a, threshold)
+      let (b_margin, b_attained) = flip_boundary(b, threshold)
       if a >= threshold {
         observed_net -= 1
-        increase.push((a - threshold, false, pair))
+        increase.push((a_margin, a_attained, pair))
       } else {
-        decrease.push((threshold - a, true, pair))
+        decrease.push((a_margin, a_attained, pair))
       }
       if b >= threshold {
         observed_net += 1
-        decrease.push((b - threshold, false, pair))
+        decrease.push((b_margin, b_attained, pair))
       } else {
-        increase.push((threshold - b, true, pair))
+        increase.push((b_margin, b_attained, pair))
       }
       pair += 1
     }),
@@ -972,11 +1029,19 @@ pub fn ndvi_budget_margins(
   let mut active_pairs = 0
   let mut double_pairs = 0
   let mut next = 0
-  for event in events {
-    if active[event.2] {
+  for (lower, attained, pair_index) in events {
+    let replay_margin = if attained {
+      lower
+    } else {
+      (lower.reinterpret_as_uint64() + 1UL).reinterpret_as_double()
+    }
+    if !ndvi_margin_in_domain(threshold, replay_margin) {
+      break
+    }
+    if active[pair_index] {
       double_pairs += 1
     } else {
-      active[event.2] = true
+      active[pair_index] = true
       active_pairs += 1
     }
     if active_pairs < needed - double_pairs {
@@ -989,7 +1054,7 @@ pub fn ndvi_budget_margins(
       rows[index] = {
         observed_net,
         pair_budget,
-        critical: Some({ margin: event.0, attained: event.1, }),
+        critical: Some({ margin: lower, attained, }),
       }
       next += 1
     }
@@ -1009,7 +1074,7 @@ pub(all) struct NdviCalibrationBounds {
   minimum : Int32
   observed_net : Int32
   maximum : Int32
-  first_zero_offset : Double?
+  first_zero_offset : Double? // First representable offset whose exact net is zero.
 }
 
 ///|
@@ -1036,6 +1101,87 @@ pub fn ndvi_calibration_bounds(
 }
 
 ///|
+// Convert binary64 inputs to exact integers with a common scale of 2^1074.
+fn calibration_scaled(value : Double) -> @bigint.BigInt {
+  let bits = value.reinterpret_as_uint64()
+  let exponent = ((bits >> 52) & 2047UL).to_int()
+  let fraction = bits & 4503599627370495UL
+  let significand = if exponent == 0 {
+    fraction
+  } else {
+    fraction | 4503599627370496UL
+  }
+  let magnitude = @bigint.BigInt::from_uint64(significand) <<
+    (exponent - 1).max(0)
+  if bits >> 63 == 0UL {
+    magnitude
+  } else {
+    -magnitude
+  }
+}
+
+///|
+// Compare the exact ratio with threshold - offset. If their rounded values
+// differ, monotone rounding already gives the exact sign. Ties need exact math.
+fn calibration_entered(
+  num : Double,
+  den : Double,
+  threshold : Double,
+  offset : Double,
+) -> Bool {
+  let rounded_ratio = num / den
+  let rounded_cutoff = threshold - offset
+  if rounded_ratio != rounded_cutoff {
+    return rounded_ratio > rounded_cutoff
+  }
+  let scaled_num = @bigint.BigInt::from_int(num.to_int()) << 1074
+  let scaled_cutoff = calibration_scaled(threshold) - calibration_scaled(offset)
+  scaled_num >= scaled_cutoff * @bigint.BigInt::from_int(den.to_int())
+}
+
+///|
+// Find the first representable offset entering the new state. Adjacent
+// distinct DN ratios are at least 1 / 800000^2 apart, so rounding up
+// cannot cross the following breakpoint.
+fn calibration_replay_offset(
+  num : Double,
+  den : Double,
+  threshold : Double,
+  margin : Double,
+) -> Double {
+  let sign = 1UL << 63
+  let mask = 18446744073709551615UL
+  let key = fn(offset : Double) {
+    let bits = offset.reinterpret_as_uint64()
+    if bits < sign {
+      bits + sign
+    } else {
+      mask - bits
+    }
+  }
+  let offset_at = fn(k : UInt64) {
+    let bits = if k < sign { mask - k } else { k - sign }
+    bits.reinterpret_as_double()
+  }
+  let mut low = key(0.0 - margin)
+  let mut high = key(margin)
+  while low < high {
+    let mid = low + (high - low) / 2UL
+    if calibration_entered(num, den, threshold, offset_at(mid)) {
+      high = mid
+    } else {
+      low = mid + 1UL
+    }
+  }
+  let offset = offset_at(low)
+  if offset == 0.0 {
+    0.0
+  } else {
+    offset
+  }
+}
+
+///|
 /// Reuse one pixel scan and one signed event ordering for a series of shared
 /// calibration tolerances. The closed ranges expand in tolerance order.
 /// Return rows in input order, preserving repeated tolerances.
@@ -1054,7 +1200,7 @@ pub fn ndvi_calibration_sweep(
   }
   let mut widest = 0.0
   for margin in margins {
-    if !(margin >= 0.0 && threshold - margin > -1.0 && threshold + margin < 1.0) {
+    if !ndvi_margin_in_domain(threshold, margin) {
       raise Invalid(
         "calibration margin must be nonnegative and keep the cutoff inside (-1, 1)",
       )
@@ -1063,30 +1209,30 @@ pub fn ndvi_calibration_sweep(
   }
   let mut baseline = 0
   let mut observed_net = 0
-  let events : Array[(Double, Int32)] = []
-  fn observe(value : Double, weight : Int32) -> Unit {
-    let offset = threshold - value
-    if offset <= 0.0 {
+  let events : Array[(Double, Double, Int32)] = []
+  fn observe(num : Double, den : Double, weight : Int32) -> Unit {
+    if calibration_entered(num, den, threshold, 0.0) {
       observed_net += weight
     }
-    if offset <= -widest {
+    if calibration_entered(num, den, threshold, 0.0 - widest) {
       baseline += weight
-    } else if offset <= widest {
-      events.push((offset, weight))
+    } else if calibration_entered(num, den, threshold, widest) {
+      events.push((num, den, weight))
     }
   }
-  let (_, valid, _, _) = visit_ndvi_pairs(
+  let (_, valid, _, _) = visit_ndvi_ratios(
     before,
     after,
     screen_qa,
     land_only,
     min_coverage,
-    (_, _, a, b) => {
-      observe(a, -1)
-      observe(b, 1)
+    (_, _, an, ad, bn, bd) => {
+      observe(an, ad, -1)
+      observe(bn, bd, 1)
     },
   )
-  events.sort_by((a, b) => a.0.compare(b.0))
+  // The DN ratio components are integers. Cross products stay below 2^53.
+  events.sort_by((a, b) => (b.0 * a.1).compare(a.0 * b.1))
   // One radius only needs the extrema across the already-clipped events.
   // Multiple radii retain the states for later expansion.
   let single = margins.length() == 1
@@ -1097,17 +1243,20 @@ pub fn ndvi_calibration_sweep(
   let mut net = baseline
   // Compact simultaneous offsets in place. Each stored entry contains the
   // net state after all changes at its offset.
-  for i, (offset, weight) in events {
+  for i, (num, den, weight) in events {
     net += weight
-    if i + 1 == events.length() || offset != events[i + 1].0 {
+    if i + 1 == events.length() ||
+      num * events[i + 1].1 != events[i + 1].0 * den {
       if single {
         full_minimum = full_minimum.min(net)
         full_maximum = full_maximum.max(net)
         if net == 0 && first_zero is None {
-          first_zero = Some(offset)
+          first_zero = Some(
+            calibration_replay_offset(num, den, threshold, widest),
+          )
         }
       } else {
-        events[count] = (offset, net)
+        events[count] = (num, den, net)
         count += 1
       }
     }
@@ -1125,9 +1274,12 @@ pub fn ndvi_calibration_sweep(
       },
     ]
   }
-  let state_at = i => if i == 0 { baseline } else { events[i - 1].1 }
+  let state_at = i => if i == 0 { baseline } else { events[i - 1].2 }
+  let entered = (i, offset) => {
+    calibration_entered(events[i].0, events[i].1, threshold, offset)
+  }
   let mut left = 0
-  while left < count && events[left].0 <= 0.0 {
+  while left < count && entered(left, 0.0) {
     left += 1
   }
   let mut right = left
@@ -1156,11 +1308,11 @@ pub fn ndvi_calibration_sweep(
   for i in ordered {
     let margin = margins[i]
     // An event at the lower bound has already entered the range's first state.
-    while left > 0 && events[left - 1].0 > -margin {
+    while left > 0 && !entered(left - 1, 0.0 - margin) {
       left -= 1
       include_state(left)
     }
-    while right < count && events[right].0 <= margin {
+    while right < count && entered(right, margin) {
       right += 1
       include_state(right)
     }
@@ -1175,7 +1327,8 @@ pub fn ndvi_calibration_sweep(
         if index == left {
           0.0 - margin
         } else {
-          events[index - 1].0
+          let (num, den, _) = events[index - 1]
+          calibration_replay_offset(num, den, threshold, margin)
         }
       }),
     }

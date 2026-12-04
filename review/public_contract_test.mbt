@@ -476,6 +476,7 @@ test "shared calibration sweep samples the state at both closed radius endpoints
     red: [10000],
     nir: [20000],
   }
+  // The closest Double above the exact crossing already includes it.
   let edge = 11.0 / 17.0
   let rows = @lib.ndvi_calibration_sweep(before, after, 0.0, [
     0.7, edge, 0.0, 0.6, edge,
@@ -487,10 +488,10 @@ test "shared calibration sweep samples the state at both closed radius endpoints
   )
   assert_eq(rows.map(row => row.first_zero_offset), [
     Some(-0.7),
-    Some(edge),
+    Some(0.0 - edge),
     None,
     None,
-    Some(edge),
+    Some(0.0 - edge),
   ])
   for row in rows {
     let one = @lib.ndvi_calibration_bounds(before, after, 0.0, row.margin)
@@ -1080,20 +1081,28 @@ test "reported critical margins agree with bounds and witness replay at adjacent
         8,
         0.33,
         0.44,
-        true,
+        false,
         [0.43999999999999995, 0.44, 0.44000000000000006],
-        [false, true, true],
+        [false, false, true],
       ),
       (
         -6,
         1,
         -0.22,
-        0.33,
+        0.32999999999999996,
         false,
         [0.32999999999999996, 0.33, 0.33000000000000007],
-        [false, false, true],
+        [false, true, true],
       ),
-      (1, 3, 0.33, 0.0, false, [0.0, 1.0e-18], [false, true]),
+      (
+        1,
+        3,
+        0.33,
+        0.0,
+        false,
+        [0.0, 1L.reinterpret_as_double(), 1.0e-18],
+        [false, true, true],
+      ),
     ] {
     let first = chip(a, before_step)
     let second = chip(b, after_step)
@@ -1128,4 +1137,98 @@ test "reported critical margins agree with bounds and witness replay at adjacent
       }
     }
   }
+}
+
+///|
+test "independent witnesses respect the exact perturbation of each Double reading" {
+  let (a, b) = review_threshold_pair()
+  let before = {
+    ..a,
+    width: 1,
+    red: [9500],
+    nir: [9400],
+    qa: [0],
+    saturation: [0],
+  }
+  let after = { ..before, date: b.date, red: [7500], nir: [8500], }
+  let cut = 0.01
+  let rounded = 0.032964509394572024
+  let reachable = 0.03296450939457203
+  assert_eq(
+    @lib.ndvi_margin_sweep(before, after, cut, [rounded, reachable]).rows.map(row => {
+      row.net.minimum
+    }),
+    [1, 0],
+  )
+  let boundary = @lib.ndvi_critical_margin(before, after, cut)
+  assert_eq(
+    (boundary.margin_infimum, boundary.zero_possible_at_infimum),
+    (rounded, false),
+  )
+  let budget = @lib.ndvi_budget_margin(before, after, cut, 1).critical.unwrap()
+  assert_eq((budget.margin, budget.attained), (rounded, false))
+  let proof : Array[@lib.NdviPairWitness] = [
+    { row: 0, column: 0, flip: BeforeDate, },
+  ]
+  assert_true(
+    @lib.ndvi_neutralization_witness(before, after, cut, rounded) is None,
+  )
+  assert_true(
+    @lib.verify_ndvi_witness(before, after, cut, rounded, proof)
+    is Err(OutsideTolerance(0, 0)),
+  )
+  assert_true(
+    @lib.verify_ndvi_witness(before, after, cut, reachable, proof) is Ok(_),
+  )
+}
+
+///|
+test "pair budgets never report critical margins outside the cutoff domain" {
+  let (a, b) = review_threshold_pair()
+  let before = {
+    ..a,
+    width: 2,
+    red: [8500, 8500],
+    nir: [8500, 8500],
+    qa: [0, 0],
+    saturation: [0, 0],
+  }
+  let after = {
+    ..before,
+    date: b.date,
+    red: [7273, 7273],
+    nir: [10000, 10000],
+  }
+  let rows = @lib.ndvi_budget_margins(before, after, 0.9, [1, 2, 1])
+  assert_true(rows[0].critical is None)
+  assert_true(rows[1].critical is Some(_))
+  assert_true(rows[2].critical is None)
+}
+
+///|
+test "shared calibration resolves exact signed ratios at adjacent closed bounds" {
+  let (a, b) = review_threshold_pair()
+  let before = {
+    ..a,
+    width: 1,
+    red: [8000],
+    nir: [9000],
+    qa: [0],
+    saturation: [0],
+  }
+  let after = { ..before, date: b.date, red: [7500], nir: [8500], }
+  // The NDVI values are exactly 11/27 and 11/16.
+  let narrow = 0.09259259259259259
+  let wide = 0.0925925925925926
+  let rows = @lib.ndvi_calibration_sweep(before, after, 0.5, [
+    wide, narrow, wide,
+  ])
+  assert_eq(rows.map(row => row.minimum), [0, 1, 0])
+  assert_eq(rows.map(row => row.first_zero_offset), [
+    Some(wide),
+    None,
+    Some(wide),
+  ])
+  let single = @lib.ndvi_calibration_bounds(before, after, 0.5, wide)
+  assert_eq((single.minimum, single.first_zero_offset), (0, Some(wide)))
 }

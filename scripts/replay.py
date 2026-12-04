@@ -1,6 +1,7 @@
 
 """Offline regression and independent integer-ratio reference for the bundled chips."""
 import json
+from collections import Counter
 from fractions import Fraction
 from pathlib import Path
 import subprocess
@@ -21,17 +22,27 @@ def run(first, second, cutoff, direct=False):
     return result, round((perf_counter() - start) * 1000, 1)
 
 
-def reference(chip, i, screen_qa=True):
-    qa = chip["qa"][i]
+def reference_reason(chip, i, screen_qa):
+    qa = chip["qa"][i] if screen_qa else 0
     r, n = chip["red"][i], chip["nir"][i]
-    flags = f"{qa:016b}"[::-1]
-    sat = f"{chip['saturation'][i]:016b}"[::-1]
-    if r == 0 or n == 0 or (screen_qa and ("1" in flags[:6] or any(sat[b] == "1" for b in (3, 4, 11)))):
-        return None
+    if r == 0 or n == 0 or qa & 1:
+        return 1
+    for mask, reason in ((14, 2), (16, 3), (32, 4)):
+        if qa & mask:
+            return reason
+    if screen_qa and any(chip["saturation"][i] & (1 << bit) for bit in (3, 4, 11)):
+        return 5
+    return 0 if 7273 <= r <= 43636 and 7273 <= n <= 43636 else 6
+
+
+def ndvi_ratio(chip, i):
+    r, n = chip["red"][i], chip["nir"][i]
     a, b = 11 * r - 80000, 11 * n - 80000
-    if min(a, b) < 0 or a + b == 0 or max(r, n) > 43636:
-        return None
     return Fraction(b - a, a + b)
+
+
+def reference(chip, i, screen_qa=True):
+    return None if reference_reason(chip, i, screen_qa) else ndvi_ratio(chip, i)
 
 
 def locations(chip):
@@ -43,21 +54,39 @@ def locations(chip):
 
 
 def verify(result, a, b, threshold, screen_qa=True):
-    assert result["qa_screened"] == screen_qa
+    if not __debug__:
+        raise RuntimeError("enable Python assertions for evidence replay")
+    assert result["qa_screened"] is screen_qa
+    assert result["first_scene"] == a["scene"] and result["second_scene"] == b["scene"]
+    assert result["first_date"] == a["date"] and result["second_date"] == b["date"]
+    assert result["epsg"] == a["epsg"] == b["epsg"]
+    assert result["cell"] == a["cell"] == b["cell"]
+    cut = float(threshold)
+    assert type(result["threshold"]) in (int, float) and result["threshold"] == cut
     first, second = locations(a), locations(b)
     points = [point for point in first if point in second]
     count = len(points)
     xs, ys = zip(*points)
     assert (result["x"], result["y"]) == (min(xs), max(ys))
     assert (result["width"], result["height"]) == (len(set(xs)), len(set(ys)))
-    cut = Fraction(str(threshold))
+    for key in ("ndvi_before", "ndvi_after", "delta", "water_code", "classes", "before_reason", "after_reason"):
+        assert len(result[key]) == count, key
     counts = {-2: 0, -1: 0, 0: 0, 1: 0}
+    reasons = Counter(), Counter()
     max_error = 0.0
     water_counts = [0, 0, 0, 0]
     land_change = {-1: 0, 0: 0, 1: 0}
     for i, point in enumerate(points):
         ia, ib = first[point], second[point]
-        x, y = reference(a, ia, screen_qa), reference(b, ib, screen_qa)
+        before_reason = reference_reason(a, ia, screen_qa)
+        after_reason = reference_reason(b, ib, screen_qa)
+        for key, reason, totals in zip(("before_reason", "after_reason"),
+                                       (before_reason, after_reason), reasons, strict=True):
+            actual_reason = result[key][i]
+            assert type(actual_reason) is int and actual_reason == reason, (key, i)
+            totals[reason] += 1
+        x = None if before_reason else ndvi_ratio(a, ia)
+        y = None if after_reason else ndvi_ratio(b, ib)
         for field, value in (("ndvi_before", x), ("ndvi_after", y)):
             actual = result[field][i]
             if value is None:
@@ -69,7 +98,7 @@ def verify(result, a, b, threshold, screen_qa=True):
             assert result["water_code"][i] == -1
             assert result["delta"][i] is None, i
         else:
-            d = y - x
+            d = float(y - x)
             label = int(d >= cut) - int(d <= -cut)
             a_is_water = bool(a["qa"][ia] & 128)
             b_is_water = bool(b["qa"][ib] & 128)
@@ -78,7 +107,7 @@ def verify(result, a, b, threshold, screen_qa=True):
             water_counts[code] += 1
             if code == 0:
                 land_change[label] += 1
-            err = abs(float(d) - result["delta"][i])
+            err = abs(d - result["delta"][i])
             assert err == 0.0, (i, err)
             max_error = max(max_error, err)
         assert result["classes"][i] == label, i
@@ -87,6 +116,13 @@ def verify(result, a, b, threshold, screen_qa=True):
         counts[k] for k in (-2, -1, 0, 1)]
     assert result["overlap"] == count
     assert result["valid"] == count - counts[-2]
+    assert result["valid_fraction"] == (count - counts[-2]) / count
+    qa_fields = ("fill", "cloud", "shadow", "snow", "saturated", "unusable_signal")
+    for key, totals in zip(("first_qa", "second_qa"), reasons, strict=True):
+        assert set(result[key]) == set(qa_fields), key
+        for i, name in enumerate(qa_fields, 1):
+            actual_count = result[key][name]
+            assert type(actual_count) is int and actual_count == totals[i], (key, name)
     assert int(result["gain_m2"]) == counts[1] * 900
     assert int(result["loss_m2"]) == counts[-1] * 900
     keys = ("both_nonwater_valid", "before_only_water", "after_only_water", "both_water")
