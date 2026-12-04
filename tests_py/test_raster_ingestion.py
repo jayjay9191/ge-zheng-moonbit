@@ -63,7 +63,8 @@ class RasterIngestion(unittest.TestCase):
     def test_remote_second_scene_failure_preserves_the_previous_pair(self):
         scenes = ("LC09_L2SP_121038_20240101_02_T1", "LC09_L2SP_121038_20240201_02_T1")
         prior = {"scene-1.json": b"original first", "scene-2.json": b"original second",
-                 "sources.json": b"original manifest"}
+                 "sources.json": b"original manifest",
+                 fetch.CATALOG_NAME: b"original catalog"}
         for name, data in prior.items():
             (self.root / name).write_bytes(data)
 
@@ -71,6 +72,7 @@ class RasterIngestion(unittest.TestCase):
             scene = url.rsplit("/", 1)[-1]
             i = scenes.index(scene)
             return dict(id=scene, properties={"proj:epsg": 32650,
+                        "proj:shape": [512, 512],
                         "proj:transform": [30, 0, grid_east, 0, -30, 3500000],
                         "datetime": f"2024-0{i + 1}-01T00:00:00Z"},
                         assets={name: {"href": f"https://example.invalid/{scene}/{name}"}
@@ -98,6 +100,8 @@ class RasterIngestion(unittest.TestCase):
             fetch.fetch(scenes, output=self.root)
             manifest = json.loads((self.root / "sources.json").read_bytes())
             self.assertEqual(len(manifest), 2)
+            fetched_catalog = json.loads((self.root / fetch.CATALOG_NAME).read_bytes())
+            self.assertEqual(set(fetched_catalog), set(scenes))
             for entry, scene in zip(manifest, scenes, strict=True):
                 clip = Path(entry["file"]).read_bytes()
                 self.assertEqual(sha256(clip).hexdigest(), entry["sha256"])

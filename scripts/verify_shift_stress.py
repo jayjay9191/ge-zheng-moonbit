@@ -8,7 +8,7 @@ from random import Random
 from struct import pack, unpack
 import subprocess
 from tempfile import TemporaryDirectory
-from source_manifest import load_pair
+from source_manifest import CATALOG_NAME, load_pair
 
 ROOT = Path(__file__).resolve().parents[1]
 CLI = ("moon", "run", "cmd/main", "--")
@@ -230,6 +230,7 @@ def verify_source_manifest():
     load_pair(ROOT, manifest)
     with TemporaryDirectory() as folder:
         altered = Path(folder) / "sources.json"
+        altered.with_name(CATALOG_NAME).write_bytes(manifest.with_name(CATALOG_NAME).read_bytes())
         entries = json.loads(manifest.read_bytes())
         cases = [[entries[0], entries[0]]]
         for band, column in (("nir", 3671), ("qa", -1)):

@@ -17,10 +17,10 @@ from rasterio.windows import Window
 
 from pack_local_tiffs import read_landsat_band
 
-STAC = "https://planetarycomputer.microsoft.com/api/stac/v1"
+from source_manifest import ASSETS, CATALOG_NAME, STAC, catalog_entry, validate_source
+
 SIGN = "https://planetarycomputer.microsoft.com/api/sas/v1/sign"
 SCENES = ["LC09_L2SP_121038_20240418_02_T1", "LC09_L2SP_121038_20241011_02_T1"]
-ASSETS = {"red": "red", "nir": "nir08", "qa": "qa_pixel", "saturation": "qa_radsat"}
 CENTER = (117.435, 31.615)
 SIZE = 128
 
@@ -142,7 +142,7 @@ def fetch(scenes=SCENES, center=CENTER, output=Path("data")):
         reference = (epsg, ox, oy)
         tasks = {(i, key): pool.submit(read_band, item["assets"][name]["href"], reference, key)
                  for i, item in enumerate(items) for key, name in ASSETS.items()}
-        sources = []
+        sources, catalog = [], {}
         for i, (scene, item, item_url) in enumerate(zip(scenes, items, item_urls, strict=True)):
             if item["id"] != scene:
                 raise ValueError(f"expected STAC scene {scene}")
@@ -152,19 +152,21 @@ def fetch(scenes=SCENES, center=CENTER, output=Path("data")):
             for key in ASSETS:
                 arrays[key], assets[key] = tasks[i, key].result()
                 print(item["id"], key, "done", flush=True)
-            if any(asset["window"] != assets["red"]["window"] for asset in assets.values()):
-                raise ValueError(f"{scene}: source bands use different windows")
             payload = {"scene": scene, "date": captured,
                        "epsg": epsg, "x": int(ox), "y": int(oy), "width": SIZE,
                        "height": SIZE, "cell": 30, **arrays}
             path = output / f"scene-{i + 1}.json"
             data = json.dumps(payload, separators=(",", ":")).encode("utf-8")
+            entry = {"file": path.as_posix(), "stac": item_url,
+                     "sha256": hashlib.sha256(data).hexdigest(),
+                     "assets": assets, "center_lonlat": center}
+            catalog[scene] = catalog_entry(item, item_url)
+            validate_source(entry, payload, catalog[scene], scene)
             (staged / path.name).write_bytes(data)
-            sources.append({"file": path.as_posix(), "stac": item_url,
-                            "sha256": hashlib.sha256(data).hexdigest(),
-                            "assets": assets, "center_lonlat": center})
-        (staged / "sources.json").write_text(json.dumps(sources, indent=2) + "\n", encoding="utf-8")
-        for name in ("scene-1.json", "scene-2.json", "sources.json"):
+            sources.append(entry)
+        for name, manifest in (("sources.json", sources), (CATALOG_NAME, catalog)):
+            (staged / name).write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+        for name in ("scene-1.json", "scene-2.json", CATALOG_NAME, "sources.json"):
             (staged / name).replace(output / name)
 
 

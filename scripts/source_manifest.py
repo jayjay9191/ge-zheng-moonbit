@@ -1,8 +1,66 @@
-"""Check the local data evidence against the declared STAC product and windows."""
+"""Check offline Landsat cutouts against separately retained STAC metadata."""
 import hashlib
 import json
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
+
+
+CATALOG_NAME = "sources-stac.json"
+STAC = "https://planetarycomputer.microsoft.com/api/stac/v1"
+ASSETS = {"red": "red", "nir": "nir08", "qa": "qa_pixel", "saturation": "qa_radsat"}
+
+
+def catalog_entry(item, url):
+    props = item["properties"]
+    return {
+        "stac": url,
+        "date": props["datetime"][:10],
+        "epsg": props["proj:epsg"],
+        "shape": props["proj:shape"],
+        "transform": props["proj:transform"],
+        "assets": {role: item["assets"][key]["href"] for role, key in ASSETS.items()},
+    }
+
+
+def validate_source(entry, chip, official, label):
+    scene = chip["scene"]
+    stac = urlsplit(entry["stac"])
+    if (entry["stac"] != official["stac"] or stac.scheme != "https"
+            or unquote(stac.path.rsplit("/", 1)[-1]) != scene):
+        raise ValueError(f"{label}: scene does not match the recorded STAC item")
+    if (chip["date"] != official["date"]
+            or chip["date"].replace("-", "") not in scene.split("_")):
+        raise ValueError(f"{label}: scene and capture date disagree")
+
+    if set(entry["assets"]) != set(ASSETS) or set(official["assets"]) != set(ASSETS):
+        raise ValueError(f"{label}: incomplete Landsat asset list")
+    if len(set(official["assets"].values())) != len(ASSETS):
+        raise ValueError(f"{label}: catalog band roles must use distinct assets")
+    reference = entry["assets"]["red"]["window"]
+    for role, asset in entry["assets"].items():
+        source = urlsplit(asset["url"])
+        if (asset["url"] != official["assets"][role]
+                or source.scheme != "https" or not source.netloc or source.query or source.fragment):
+            raise ValueError(f"{label}: {role} does not match the public STAC asset")
+        window = asset["window"]
+        if not isinstance(window, list) or len(window) != 4 or any(
+                type(value) is not int or value < 0 for value in window):
+            raise ValueError(f"{label}: source window must contain four nonnegative integers")
+        _, _, width, height = window
+        if (width, height) != (chip["width"], chip["height"]) or width < 1 or height < 1:
+            raise ValueError(f"{label}: source window and chip shape disagree")
+        if window != reference:
+            raise ValueError(f"{label}: Landsat assets use different source windows")
+
+    rows, columns = official["shape"]
+    a, b, c, d, e, f = official["transform"]
+    col, row, width, height = reference
+    if (a, b, d, e) != (30, 0, 0, -30) or chip["cell"] != 30 or chip["epsg"] != official["epsg"]:
+        raise ValueError(f"{label}: chip CRS or resolution differs from the STAC grid")
+    if col + width > columns or row + height > rows:
+        raise ValueError(f"{label}: source window lies outside the STAC grid")
+    if (chip["x"], chip["y"]) != (a * col + b * row + c, d * col + e * row + f):
+        raise ValueError(f"{label}: chip origin differs from the source window on the STAC grid")
 
 
 def load_pair(root: Path, manifest: Path):
@@ -10,6 +68,12 @@ def load_pair(root: Path, manifest: Path):
     entries = json.loads(manifest.read_bytes())
     if not isinstance(entries, list) or len(entries) != 2:
         raise ValueError("Expected two source entries")
+    catalog_path = manifest.with_name(CATALOG_NAME)
+    if not catalog_path.is_file():
+        raise ValueError(f"Missing offline STAC metadata: {catalog_path}")
+    catalog = json.loads(catalog_path.read_bytes())
+    if not isinstance(catalog, dict):
+        raise ValueError("Expected STAC item records by scene")
     paths = []
     chips = []
     for entry in entries:
@@ -20,28 +84,9 @@ def load_pair(root: Path, manifest: Path):
         if hashlib.sha256(raw).hexdigest() != entry["sha256"]:
             raise ValueError(f"{path.name}: SHA-256 mismatch")
         chip = json.loads(raw)
-        stac = urlsplit(entry["stac"])
-        if stac.scheme != "https" or unquote(stac.path.rsplit("/", 1)[-1]) != chip["scene"]:
-            raise ValueError(f"{path.name}: scene does not match the STAC item")
-        date_token = chip["date"].replace("-", "")
-        if date_token not in chip["scene"].split("_"):
-            raise ValueError(f"{path.name}: scene and capture date disagree")
-        if set(entry["assets"]) != {"red", "nir", "qa", "saturation"}:
-            raise ValueError(f"{path.name}: incomplete Landsat asset list")
-        reference = entry["assets"]["red"]["window"]
-        for asset in entry["assets"].values():
-            source = urlsplit(asset["url"])
-            if source.scheme != "https" or not source.netloc or source.query:
-                raise ValueError(f"{path.name}: source must be a public HTTPS asset URL")
-            window = asset["window"]
-            if not isinstance(window, list) or len(window) != 4 or any(
-                    type(value) is not int or value < 0 for value in window):
-                raise ValueError(f"{path.name}: source window must contain four nonnegative integers")
-            _, _, width, height = window
-            if (width, height) != (chip["width"], chip["height"]):
-                raise ValueError(f"{path.name}: source window and chip shape disagree")
-            if window != reference:
-                raise ValueError(f"{path.name}: Landsat assets use different source windows")
+        if chip["scene"] not in catalog:
+            raise ValueError(f"{path.name}: missing STAC metadata for {chip['scene']}")
+        validate_source(entry, chip, catalog[chip["scene"]], path.name)
         paths.append(path)
         chips.append(chip)
     if chips[0]["scene"] == chips[1]["scene"]:

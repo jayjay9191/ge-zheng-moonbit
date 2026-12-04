@@ -8,7 +8,7 @@ import sys
 from tempfile import TemporaryDirectory
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
-from source_manifest import load_pair
+from source_manifest import CATALOG_NAME, load_pair
 from verify_arcgis_baselines import MANIFESTS
 
 
@@ -30,7 +30,9 @@ def pack(output):
     ]
     for site, manifest in MANIFESTS.items():
         paths, _ = load_pair(ROOT, ROOT / manifest)
-        files.extend([manifest, f"docs/{site}-arcgis.json", *(p.relative_to(ROOT).as_posix() for p in paths)])
+        catalog = Path(manifest).with_name(CATALOG_NAME).as_posix()
+        files.extend([manifest, catalog, f"docs/{site}-arcgis.json",
+                      *(p.relative_to(ROOT).as_posix() for p in paths)])
     content = {name: (ROOT / name).read_bytes() for name in files}
     batch = subprocess.check_output(
         ["node", str(CLI), "--batch", "data/shift-batch.json", "0.10,0.15,0.20"], cwd=ROOT,

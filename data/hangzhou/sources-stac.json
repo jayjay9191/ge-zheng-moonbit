@@ -1,0 +1,48 @@
+{
+  "LC08_L2SP_119039_20240514_02_T1": {
+    "stac": "https://planetarycomputer.microsoft.com/api/stac/v1/collections/landsat-c2-l2/items/LC08_L2SP_119039_20240514_02_T1",
+    "date": "2024-05-14",
+    "epsg": 32650,
+    "shape": [
+      7671,
+      7531
+    ],
+    "transform": [
+      30,
+      0,
+      674385,
+      0,
+      -30,
+      3471015
+    ],
+    "assets": {
+      "red": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2024/119/039/LC08_L2SP_119039_20240514_20240604_02_T1/LC08_L2SP_119039_20240514_20240604_02_T1_SR_B4.TIF",
+      "nir": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2024/119/039/LC08_L2SP_119039_20240514_20240604_02_T1/LC08_L2SP_119039_20240514_20240604_02_T1_SR_B5.TIF",
+      "qa": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2024/119/039/LC08_L2SP_119039_20240514_20240604_02_T1/LC08_L2SP_119039_20240514_20240604_02_T1_QA_PIXEL.TIF",
+      "saturation": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2024/119/039/LC08_L2SP_119039_20240514_20240604_02_T1/LC08_L2SP_119039_20240514_20240604_02_T1_QA_RADSAT.TIF"
+    }
+  },
+  "LC08_L2SP_119039_20241106_02_T1": {
+    "stac": "https://planetarycomputer.microsoft.com/api/stac/v1/collections/landsat-c2-l2/items/LC08_L2SP_119039_20241106_02_T1",
+    "date": "2024-11-06",
+    "epsg": 32650,
+    "shape": [
+      7681,
+      7531
+    ],
+    "transform": [
+      30,
+      0,
+      676485,
+      0,
+      -30,
+      3471315
+    ],
+    "assets": {
+      "red": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2024/119/039/LC08_L2SP_119039_20241106_20241113_02_T1/LC08_L2SP_119039_20241106_20241113_02_T1_SR_B4.TIF",
+      "nir": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2024/119/039/LC08_L2SP_119039_20241106_20241113_02_T1/LC08_L2SP_119039_20241106_20241113_02_T1_SR_B5.TIF",
+      "qa": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2024/119/039/LC08_L2SP_119039_20241106_20241113_02_T1/LC08_L2SP_119039_20241106_20241113_02_T1_QA_PIXEL.TIF",
+      "saturation": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2024/119/039/LC08_L2SP_119039_20241106_20241113_02_T1/LC08_L2SP_119039_20241106_20241113_02_T1_QA_RADSAT.TIF"
+    }
+  }
+}
