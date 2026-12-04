@@ -33,6 +33,7 @@ pub(all) struct Quality {
   snow : Int32
   saturated : Int32
   unusable_signal : Int32
+  terrain_occluded : Int32
 }
 
 ///|
@@ -69,7 +70,7 @@ pub(all) struct Audit {
   max_abs_delta : Double
   first_qa : Quality
   second_qa : Quality
-  before_reason : Array[Int32] // 0 valid; 1 fill; 2 cloud; 3 shadow; 4 snow; 5 saturation; 6 reflectance
+  before_reason : Array[Int32] // 0 valid; 1 fill; 2 cloud; 3 shadow; 4 snow; 5 saturation; 6 reflectance; 7 terrain occlusion
   after_reason : Array[Int32]
   water_code : Array[Int32] // -1 excluded; bit 0 before, bit 1 after
   classes : Array[Int32] // -2 excluded, -1 loss, 0 stable, 1 gain
@@ -91,7 +92,51 @@ pub suberror AuditError {
 }
 
 ///|
+fn valid_acquisition_date(text : String) -> Bool {
+  let chars = text.to_array()
+  if chars.length() != 10 || chars[4] != '-' || chars[7] != '-' {
+    return false
+  }
+  if [0, 1, 2, 3, 5, 6, 8, 9].any(i => !chars[i].is_ascii_digit()) {
+    return false
+  }
+  let digit = i => chars[i].to_int() - 48
+  let year = 1000 * digit(0) + 100 * digit(1) + 10 * digit(2) + digit(3)
+  let month = 10 * digit(5) + digit(6)
+  let day = 10 * digit(8) + digit(9)
+  if year == 0 || month < 1 || month > 12 || day < 1 {
+    return false
+  }
+  let leap = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0)
+  let days = [
+    31,
+    if leap {
+      29
+    } else {
+      28
+    },
+    31,
+    30,
+    31,
+    30,
+    31,
+    31,
+    30,
+    31,
+    30,
+    31,
+  ]
+  day <= days[month - 1]
+}
+
+///|
 fn validate(c : Chip) -> Unit raise AuditError {
+  if c.scene.trim().is_empty() {
+    raise Invalid("chip scene identifier must not be empty")
+  }
+  if !valid_acquisition_date(c.date) {
+    raise Invalid("chip date must be a valid Gregorian YYYY-MM-DD date")
+  }
   let zone = c.epsg % 100
   if (c.epsg / 100 != 326 && c.epsg / 100 != 327) ||
     zone < 1 ||
@@ -137,8 +182,11 @@ fn pixel(c : Chip, index : Int32, screen_qa : Bool) -> (Int32, Double, Double) {
   if (qa & 32) != 0 {
     return (4, 0.0, 1.0)
   }
-  if screen_qa && (c.saturation[index] & 2072) != 0 {
+  if screen_qa && (c.saturation[index] & 24) != 0 {
     return (5, 0.0, 1.0)
+  }
+  if screen_qa && (c.saturation[index] & 2048) != 0 {
+    return (7, 0.0, 1.0)
   }
   if red < 7273 || nir < 7273 || red > 43636 || nir > 43636 {
     return (6, 0.0, 1.0)
@@ -171,6 +219,7 @@ fn quality(counts : Array[Int32]) -> Quality {
     snow: counts[4],
     saturated: counts[5],
     unusable_signal: counts[6],
+    terrain_occluded: counts[7],
   }
 }
 
@@ -297,8 +346,8 @@ fn compare_retained(
   validate_threshold(threshold)
   validate_coverage(min_coverage)
   let { dx, dy, col0, row0, col1, row1, } = common_window(a, b)
-  let qa_a = Array::make(7, 0)
-  let qa_b = Array::make(7, 0)
+  let qa_a = Array::make(8, 0)
+  let qa_b = Array::make(8, 0)
   let water_counts = Array::make(4, 0)
   let water_code = []
   let before_reason = []

@@ -49,7 +49,7 @@ a{color:#0e6452}.legend{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:13px;
 const data=__PAYLOAD__, grid=data.direct;
 const palette={1:[18,131,107],0:[220,229,208],"-1":[193,106,63],"-2":[80,97,119]};
 let i=null;
-const reason = ["有效","填充","云","云阴影","雪","饱和","反射率超出有效范围"];
+const reason = ["有效","填充","云","云阴影","雪","饱和","反射率超出有效范围","地形遮挡"];
 function paint(){
  for(const key of ["direct","screened"]){
   const canvas=document.getElementById(key), p=data[key];

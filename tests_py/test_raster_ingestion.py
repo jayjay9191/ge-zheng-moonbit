@@ -21,6 +21,7 @@ import numpy as np
 from rasterio.transform import from_origin
 
 import fetch_landsat as fetch
+from export_geotiff import export
 from pack_local_tiffs import pack
 
 
@@ -140,3 +141,51 @@ class RasterIngestion(unittest.TestCase):
                 else:
                     self.assertEqual(stream.read(), b"AAAABBBB")
                 self.assertEqual(session.get.call_args_list[1].kwargs["headers"]["If-Range"], '"before"')
+
+
+class GeoTiffExport(unittest.TestCase):
+    def setUp(self):
+        scratch = TemporaryDirectory()
+        self.addCleanup(scratch.cleanup)
+        self.root = Path(scratch.name)
+        self.source = self.root / "audit.json"
+        self.grid = dict(width=1, height=1, cell=30, epsg=32650, x=300000, y=3500000,
+                         first_scene="before", second_scene="after", qa_screened=True, threshold=0.15)
+
+    def write_result(self, result):
+        self.source.write_text(json.dumps(result), encoding="utf-8")
+
+    def test_missing_required_metadata_does_not_leave_partial_tiffs(self):
+        audit = dict(self.grid, classes=[0], delta=[0.0])
+        del audit["first_scene"]
+        self.write_result(audit)
+        output = self.root / "gis"
+        with self.assertRaises((ValueError, KeyError)):
+            export(self.source, output)
+        self.assertEqual(list(output.glob("*.tif")), [])
+
+    def test_utm_origins_match_core_coordinate_limits(self):
+        for key, outside in (("x", -1), ("x", 1000001), ("y", -1), ("y", 10000001)):
+            with self.subTest(key=key, value=outside):
+                self.write_result(dict(self.grid, classes=[0], delta=[0.0], **{key: outside}))
+                output = self.root / f"gis-{key}-{outside}"
+                with self.assertRaises(ValueError):
+                    export(self.source, output)
+                self.assertEqual(list(output.glob("*.tif")), [])
+
+    def test_stability_geotiff_records_five_and_nine_offset_experiments(self):
+        cardinal = [(0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)]
+        diagonals = [(1, 1), (1, -1), (-1, 1), (-1, -1)]
+        results = []
+        for offsets in (cardinal, cardinal + diagonals):
+            scenarios = [dict(dc=dc, dr=dr, gain=0, loss=0, stable=1, different_from_base=0)
+                         for dc, dr in offsets]
+            self.write_result(dict(self.grid, stability=[0], scenarios=scenarios))
+            paths = export(self.source, self.root / f"offsets-{len(offsets)}")
+            with rasterio.open(paths[0]) as dataset:
+                tags = dataset.tags()
+                self.assertEqual(int(tags["offset_count"]), len(offsets))
+                self.assertEqual(json.loads(tags["offsets"]), [list(pair) for pair in offsets])
+                results.append((dataset.read(1).tolist(), tags))
+        self.assertEqual(results[0][0], results[1][0])
+        self.assertNotEqual(results[0][1], results[1][1])

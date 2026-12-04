@@ -50,6 +50,27 @@ fn rejects_chip_json(raw : String) -> Bool {
 }
 
 ///|
+test "analysis rejects empty and whitespace-only scene identifiers" {
+  let chip = boundary_chip(1, 1)
+  for scene in ["", " \t "] {
+    reject_pair({ ..chip, scene, }, chip, "scene")
+  }
+}
+
+///|
+test "analysis requires real Gregorian dates and accepts a leap day" {
+  let chip = boundary_chip(1, 1)
+  for
+    date in [
+      "2024-02-30", "2023-02-29", "1900-02-29", "2024-13-01", "2024-02-00",
+    ] {
+    reject_pair(chip, { ..chip, date, }, "date")
+  }
+  let report = @lib.compare({ ..chip, date: "2000-02-29", }, chip, 0.15)
+  assert_eq(report.first_date, "2000-02-29")
+}
+
+///|
 test "input preserves all four bands when decoding one cell" {
   let row = @lib.parse_chip(one_cell_json())
   assert_eq(

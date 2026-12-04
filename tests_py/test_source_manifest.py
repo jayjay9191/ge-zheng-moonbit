@@ -66,3 +66,29 @@ class SourceManifestTest(unittest.TestCase):
         self.write_manifest(self.entries)
         with self.assertRaises(ValueError):
             load_pair(self.root, self.manifest)
+
+    def test_refuses_moving_both_origins_and_windows_with_the_original_pixels(self):
+        for entry in self.entries:
+            path = self.root / entry["file"]
+            chip = json.loads(path.read_bytes())
+            chip["x"] += chip["cell"]
+            raw = json.dumps(chip, separators=(",", ":")).encode("utf-8")
+            path.write_bytes(raw)
+            entry["sha256"] = hashlib.sha256(raw).hexdigest()
+            for asset in entry["assets"].values():
+                asset["window"][0] += 1
+        self.write_manifest(self.entries)
+        with self.assertRaises(ValueError):
+            load_pair(self.root, self.manifest)
+
+    def test_refuses_changed_pixels_even_with_updated_manifest_digest(self):
+        entry = self.entries[0]
+        source = self.root / entry["file"]
+        chip = json.loads(source.read_bytes())
+        chip["red"][0] += 1
+        raw = json.dumps(chip, separators=(",", ":")).encode("utf-8")
+        source.write_bytes(raw)
+        entry["sha256"] = hashlib.sha256(raw).hexdigest()
+        self.write_manifest(self.entries)
+        with self.assertRaisesRegex(ValueError, "band samples differ"):
+            load_pair(self.root, self.manifest)

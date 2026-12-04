@@ -20,6 +20,20 @@
       "nir": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2024/120/038/LC09_L2SP_120038_20240513_20240514_02_T1/LC09_L2SP_120038_20240513_20240514_02_T1_SR_B5.TIF",
       "qa": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2024/120/038/LC09_L2SP_120038_20240513_20240514_02_T1/LC09_L2SP_120038_20240513_20240514_02_T1_QA_PIXEL.TIF",
       "saturation": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2024/120/038/LC09_L2SP_120038_20240513_20240514_02_T1/LC09_L2SP_120038_20240513_20240514_02_T1_QA_RADSAT.TIF"
+    },
+    "cutout": {
+      "window": [
+        3670,
+        2584,
+        128,
+        128
+      ],
+      "dn_sha256": {
+        "red": "6080298a548266d01570799cc662bee5997e070547b734acc7a578431e425052",
+        "nir": "78223cf7db7e310b94ded3ea30d81f64fd311b2ef0aa67c5f8d4ba2824711a28",
+        "qa": "d3a7406667db1acb9c06e792599b9a116c07ee8a9dc615cfecdc25187ec25e24",
+        "saturation": "c35020473aed1b4642cd726cad727b63fff2824ad68cedd7ffb73c7cbd890479"
+      }
     }
   },
   "LC09_L2SP_120038_20241004_02_T1": {
@@ -43,6 +57,20 @@
       "nir": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2024/120/038/LC09_L2SP_120038_20241004_20241005_02_T1/LC09_L2SP_120038_20241004_20241005_02_T1_SR_B5.TIF",
       "qa": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2024/120/038/LC09_L2SP_120038_20241004_20241005_02_T1/LC09_L2SP_120038_20241004_20241005_02_T1_QA_PIXEL.TIF",
       "saturation": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2024/120/038/LC09_L2SP_120038_20241004_20241005_02_T1/LC09_L2SP_120038_20241004_20241005_02_T1_QA_RADSAT.TIF"
+    },
+    "cutout": {
+      "window": [
+        3610,
+        2584,
+        128,
+        128
+      ],
+      "dn_sha256": {
+        "red": "a670a51e2efde3c2e692b9eb40d6da43af6a74dfde3fd0c9419226d9d7d44184",
+        "nir": "e66cd22a39fd8bc63fd0295be05936c724e25e45288a2959ed71610d834d80b1",
+        "qa": "e825dc58221ce84a77a1465c66e4b34f45f74211115f4af01b5618901db7670b",
+        "saturation": "c35020473aed1b4642cd726cad727b63fff2824ad68cedd7ffb73c7cbd890479"
+      }
     }
   }
 }

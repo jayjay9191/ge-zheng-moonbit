@@ -13,7 +13,8 @@ def export(source: Path, output: Path, *, float64: bool = False) -> tuple[Path, 
     shape = grid["height"], grid["width"]
     if (type(grid["cell"]) is not int or grid["cell"] != 30
             or not all(type(size) is int and 1 <= size <= 2048 for size in shape)
-            or any(type(grid[key]) is not int for key in ("x", "y"))):
+            or type(grid["x"]) is not int or not 0 <= grid["x"] <= 1000000
+            or type(grid["y"]) is not int or not 0 <= grid["y"] <= 10000000):
         raise ValueError("A 30 m pixel-grid audit result is required")
     epsg = grid["epsg"]
     if type(epsg) is not int or not (32601 <= epsg <= 32660 or 32701 <= epsg <= 32760):
@@ -23,8 +24,19 @@ def export(source: Path, output: Path, *, float64: bool = False) -> tuple[Path, 
         raise ValueError("Invalid NDVI threshold")
     if type(grid.get("qa_screened")) is not bool:
         raise ValueError("Invalid QA screening flag")
+    before, after = (grid.get(key) for key in ("first_scene", "second_scene"))
+    if any(not isinstance(scene, str) or not scene.strip() for scene in (before, after)):
+        raise ValueError("Both scene identifiers are required before exporting a raster")
+    tags = dict(before=before, after=after, threshold=str(threshold),
+                qa_screened=str(grid["qa_screened"]).lower())
     excluded = -32768
     if "stability" in grid:
+        scenarios = grid.get("scenarios")
+        if scenarios is not None:
+            offsets = [(case["dc"], case["dr"]) for case in scenarios]
+            if any(type(dc) is not int or type(dr) is not int for dc, dr in offsets):
+                raise ValueError("Alignment scenarios need integer pixel offsets")
+            tags.update(offset_count=str(len(offsets)), offsets=json.dumps(offsets, separators=(",", ":")))
         if "classes" in grid or "delta" in grid:
             raise ValueError("Classification and stability grids must be exported separately")
         codes = grid["stability"]
@@ -64,8 +76,7 @@ def export(source: Path, output: Path, *, float64: bool = False) -> tuple[Path, 
         with rasterio.open(path, "w", dtype=array.dtype.name, **options) as dest:
             dest.write(array, 1)
             dest.set_band_description(1, label)
-            dest.update_tags(before=grid["first_scene"], after=grid["second_scene"],
-                             threshold=str(grid["threshold"]), qa_screened=str(grid["qa_screened"]).lower())
+            dest.update_tags(**tags)
         paths.append(path)
     return tuple(paths)
 

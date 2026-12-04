@@ -405,6 +405,7 @@ pub(all) struct Quality {
   snow : Int32
   saturated : Int32
   unusable_signal : Int32
+  terrain_occluded : Int32
 }
 pub fn Quality::to_json(Self) -> @json.Json
 

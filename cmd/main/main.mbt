@@ -502,6 +502,8 @@ fn main {
         response
       }
       if response is Object(fields) {
+        fields["qa_screened"] = Json(!direct)
+        fields["land_only"] = Json(land_only)
         fields["sources"] = Json::object({
           "first_scene": Json(before.scene),
           "second_scene": Json(after.scene),

@@ -56,9 +56,16 @@ test "quality recognizes saturation in the Landsat near infrared band" {
 }
 
 ///|
-test "quality masks terrain occlusion in QA RADSAT" {
+test "quality records terrain occlusion separately from sensor saturation" {
   let report = quality_after(0, 2048)
-  assert_eq((report.classes, report.second_qa.saturated), ([-2, 0], 1))
+  assert_eq(
+    (report.classes, report.after_reason, report.second_qa.saturated),
+    ([-2, 0], [7, 0], 0),
+  )
+  guard Json(report.second_qa) is Object(fields) else {
+    abort("expected a JSON quality breakdown")
+  }
+  assert_eq(fields.get("terrain_occluded"), Some(Json(1)))
 }
 
 ///|

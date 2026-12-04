@@ -31,6 +31,28 @@ def run_pair(paths, *flags, success=True, threshold="0.15"):
     return json.loads(result.stdout) if success else result.stdout
 
 
+def verify_calibration_policy():
+    before = dict(scene="policy-before", date="2024-01-01", epsg=32650,
+                  x=300000, y=3500000, cell=30, width=2, height=1,
+                  red=[8500, 8500], nir=[8500, 8500], qa=[8, 128], saturation=[0, 0])
+    after = dict(before, scene="policy-after", date="2024-02-01", nir=[9500, 9500], qa=[0, 0])
+    with TemporaryDirectory(prefix="calibration-policy-") as folder:
+        paths = [Path(folder) / name for name in ("before.json", "after.json")]
+        for path, chip in zip(paths, (before, after), strict=True):
+            path.write_text(json.dumps(chip), encoding="utf-8")
+        for flags, policy in (((), (True, False)), (("--direct", "--land-only"), (False, True))):
+            single = run_pair(paths, "0.15", "--calibration-margin", "0", *flags, threshold="--transitions")
+            assert single["valid"] == 1
+            assert (single.get("qa_screened"), single.get("land_only")) == policy, single
+            batch = run_pair(paths, "0.15", "--calibration-margins", "0,0.02", *flags, threshold="--transitions")
+            for row in batch["margins"]:
+                assert row["valid"] == 1
+                values = (row.get("qa_screened", batch.get("qa_screened")),
+                          row.get("land_only", batch.get("land_only")))
+                assert values == policy, batch
+    print("PASS calibration evidence identifies the QA and land policy for each run")
+
+
 def reference_neutralization(pairs, cut, margin):
     nominal = sum(int(b >= cut) - int(a >= cut) for a, b in pairs)
     if not nominal:
@@ -406,6 +428,7 @@ def main():
     print(f"PASS library source gate: {nonblank} nonblank/noncomment lines; excludes CLI, tests and data")
     print(f"PASS stricter source gate: {sum(counts.values())} lines after also dropping punctuation-only lines; {counts}")
     subprocess.run(["moon", "build", "--release", "--target", "js"], cwd=ROOT, check=True)
+    verify_calibration_policy()
     expected = {
         "data": ([11446, 10703, 10013], [285, 94, 52], 14224, 2160, 11239, 10797),
         "data/feidong": ([155, 86, 49], [1495, 577, 290], 11257, 5127, 3031, 663),

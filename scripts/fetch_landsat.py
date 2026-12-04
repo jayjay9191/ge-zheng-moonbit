@@ -17,7 +17,7 @@ from rasterio.windows import Window
 
 from pack_local_tiffs import read_landsat_band
 
-from source_manifest import ASSETS, CATALOG_NAME, STAC, catalog_entry, validate_source
+from source_manifest import ASSETS, CATALOG_NAME, STAC, capture_window, catalog_entry, validate_source
 
 SIGN = "https://planetarycomputer.microsoft.com/api/sas/v1/sign"
 SCENES = ["LC09_L2SP_121038_20240418_02_T1", "LC09_L2SP_121038_20241011_02_T1"]
@@ -161,6 +161,7 @@ def fetch(scenes=SCENES, center=CENTER, output=Path("data")):
                      "sha256": hashlib.sha256(data).hexdigest(),
                      "assets": assets, "center_lonlat": center}
             catalog[scene] = catalog_entry(item, item_url)
+            catalog[scene]["cutout"] = capture_window(assets["red"]["window"], payload)
             validate_source(entry, payload, catalog[scene], scene)
             (staged / path.name).write_bytes(data)
             sources.append(entry)

@@ -1,7 +1,9 @@
 """Check offline Landsat cutouts against separately retained STAC metadata."""
+from array import array
 import hashlib
 import json
 from pathlib import Path
+import sys
 from urllib.parse import unquote, urlsplit
 
 
@@ -20,6 +22,22 @@ def catalog_entry(item, url):
         "transform": props["proj:transform"],
         "assets": {role: item["assets"][key]["href"] for role, key in ASSETS.items()},
     }
+
+
+def capture_window(window, chip):
+    """Record row-major little-endian UInt16 band digests for one source window."""
+    size = chip["width"] * chip["height"]
+    digests = {}
+    for role in ASSETS:
+        values = chip[role]
+        if not isinstance(values, list) or len(values) != size or any(
+                type(value) is not int or not 0 <= value <= 65535 for value in values):
+            raise ValueError(f"{role}: expected {size} UInt16 samples")
+        encoded = array("H", values)
+        if sys.byteorder != "little":
+            encoded.byteswap()
+        digests[role] = hashlib.sha256(encoded).hexdigest()
+    return {"window": list(window), "dn_sha256": digests}
 
 
 def validate_source(entry, chip, official, label):
@@ -61,6 +79,11 @@ def validate_source(entry, chip, official, label):
         raise ValueError(f"{label}: source window lies outside the STAC grid")
     if (chip["x"], chip["y"]) != (a * col + b * row + c, d * col + e * row + f):
         raise ValueError(f"{label}: chip origin differs from the source window on the STAC grid")
+    cutout = official.get("cutout")
+    if not isinstance(cutout, dict) or cutout.get("window") != reference:
+        raise ValueError(f"{label}: source window differs from the archived cutout")
+    if cutout != capture_window(reference, chip):
+        raise ValueError(f"{label}: band samples differ from the archived cutout")
 
 
 def load_pair(root: Path, manifest: Path):

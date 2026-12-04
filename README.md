@@ -507,7 +507,7 @@ node gezheng.js data/hangzhou/scene-1.json data/hangzhou/scene-2.json --shift-sw
 
 项目代码采用 Apache-2.0。核心库使用 MoonBit 标准库。取数和 GeoTIFF 脚本使用 Rasterio、NumPy 与 Requests，依赖在运行环境中安装。[项目许可证](LICENSE) · [MoonBit 标准库许可证](https://github.com/moonbitlang/core/blob/main/LICENSE) · [Rasterio 许可证](https://github.com/rasterio/rasterio/blob/main/LICENSE.txt) · [NumPy 许可证](https://numpy.org/doc/stable/license.html) · [Requests 许可证](https://github.com/psf/requests/blob/main/LICENSE)
 
-Landsat 影像由 USGS 提供。各样区清单记录场景标识、原始资产、裁片窗口和 SHA-256。同目录的 `sources-stac.json` 保留从 Microsoft Planetary Computer STAC 取得的场景日期、网格和各角色资产地址。离线核验逐项比对波段 URL，并从源仿射变换和裁片窗口复算坐标。[巢湖](data/sources.json) · [肥东](data/feidong/sources.json) · [南京](data/nanjing/sources.json) · [杭州](data/hangzhou/sources.json) · [USGS 数据使用与引用说明](https://www.usgs.gov/centers/eros/data-citation)
+Landsat 影像由 USGS 提供。各样区清单记录场景标识、原始资产、裁片窗口和 SHA-256。同目录的 `sources-stac.json` 保留从 Microsoft Planetary Computer STAC 取得的场景日期、网格和各角色资产地址。离线核验逐项比对波段 URL，并从源仿射变换和裁片窗口复算坐标。归档还锁定原始窗口与四个 UInt16 波段的像元摘要，裁片或清单重算哈希后也须和原归档证据一致。[巢湖](data/sources.json) · [肥东](data/feidong/sources.json) · [南京](data/nanjing/sources.json) · [杭州](data/hangzhou/sources.json) · [USGS 数据使用与引用说明](https://www.usgs.gov/centers/eros/data-citation)
 
 ## 实现与验证
 

@@ -30,8 +30,10 @@ def reference_reason(chip, i, screen_qa):
     for mask, reason in ((14, 2), (16, 3), (32, 4)):
         if qa & mask:
             return reason
-    if screen_qa and any(chip["saturation"][i] & (1 << bit) for bit in (3, 4, 11)):
+    if screen_qa and chip["saturation"][i] & 0b11000:
         return 5
+    if screen_qa and chip["saturation"][i] & (1 << 11):
+        return 7
     return 0 if 7273 <= r <= 43636 and 7273 <= n <= 43636 else 6
 
 
@@ -117,7 +119,7 @@ def verify(result, a, b, threshold, screen_qa=True):
     assert result["overlap"] == count
     assert result["valid"] == count - counts[-2]
     assert result["valid_fraction"] == (count - counts[-2]) / count
-    qa_fields = ("fill", "cloud", "shadow", "snow", "saturated", "unusable_signal")
+    qa_fields = ("fill", "cloud", "shadow", "snow", "saturated", "unusable_signal", "terrain_occluded")
     for key, totals in zip(("first_qa", "second_qa"), reasons, strict=True):
         assert set(result[key]) == set(qa_fields), key
         for i, name in enumerate(qa_fields, 1):

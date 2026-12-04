@@ -70,7 +70,7 @@ class ReplayEvidence(unittest.TestCase):
                  width=2, height=1, cell=30, red=[8500, 8500], nir=[8500, 8500],
                  qa=[8, 0], saturation=[0, 0])
         b = dict(a, scene="second", date="2024-01-02", qa=[0, 0])
-        qa = dict(fill=0, cloud=0, shadow=0, snow=0, saturated=0, unusable_signal=0)
+        qa = dict(fill=0, cloud=0, shadow=0, snow=0, saturated=0, unusable_signal=0, terrain_occluded=0)
         result = dict(x=a["x"], y=a["y"], width=2, height=1, epsg=32650, cell=30,
                       first_scene=a["scene"], second_scene=b["scene"], threshold=0.15,
                       first_date=a["date"], second_date=b["date"], qa_screened=True,
