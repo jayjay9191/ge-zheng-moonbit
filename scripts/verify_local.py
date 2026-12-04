@@ -41,6 +41,19 @@ def check_features():
                              cwd=ROOT, capture_output=True, text=True, encoding="utf-8")
         assert bad.returncode == 2 and "INPUT ERROR" in bad.stdout, bad.stdout
 
+        before, after = (Path(scratch) / f"{stage}.json" for stage in ("before", "after"))
+        pixel = dict(scene="cloud", date="2024-01-10", epsg=32650, x=300000, y=3500000,
+                     cell=30, width=1, height=1, red=[10000], nir=[10000], qa=[8], saturation=[0])
+        before.write_text(json.dumps(pixel), encoding="utf-8")
+        after.write_text(json.dumps(dict(pixel, scene="clear", date="2024-02-10",
+                                         qa=[0], nir=[15000])), encoding="utf-8")
+        evidence = subprocess.check_output(
+            ["node", str(RESULT), str(before), str(after), "0.15", "--inspect", "1", "1"],
+            cwd=ROOT, encoding="utf-8",
+        )
+        cell = json.loads(evidence)
+        assert (cell["reason_before"], cell["class_code"], cell["delta"]) == (2, -2, None), cell
+
 
 def main():
     subprocess.run(["moon", "test"], check=True, cwd=ROOT)

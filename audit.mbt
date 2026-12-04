@@ -517,6 +517,7 @@ pub fn inspect_pixel(
 
 ///|
 /// Read one cell from the input rasters without allocating result grids.
+/// At the default coverage floor, even an entirely masked overlap can provide QA evidence.
 pub fn inspect_sources(
   a : Chip,
   b : Chip,
@@ -532,7 +533,7 @@ pub fn inspect_sources(
   let (evidence, _, _, _) = source_pixel(
     a, b, window, threshold, row, column, screen_qa,
   )
-  if min_coverage > 0.0 || evidence.delta is None {
+  if min_coverage > 0.0 {
     let { dx, dy, col0, row0, col1, row1, } = window
     let overlap = (col1 - col0) * (row1 - row0)
     let mut valid = 0

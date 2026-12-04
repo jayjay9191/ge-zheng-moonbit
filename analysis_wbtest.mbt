@@ -365,8 +365,16 @@ test "source inspection matches full grids with offsets and QA masking" {
   }
   assert_true(uncovered is Err(Invalid(reason)) && reason.contains("1/2"))
   let cloudy = { ..b, qa: [8, 8, 8], }
-  let empty = Ok(inspect_sources(a, cloudy, 0.15, 1, 1)) catch { e => Err(e) }
+  let masked_evidence = inspect_sources(a, cloudy, 0.15, 1, 1)
+  assert_eq(masked_evidence.reason_after, 2)
+  assert_eq(masked_evidence.class_code, -2)
+  assert_true(masked_evidence.delta is None)
+  let empty = Ok(inspect_sources(a, cloudy, 0.15, 1, 1, min_coverage=0.01)) catch {
+    e => Err(e)
+  }
   assert_true(empty is Err(Invalid(reason)) && reason.contains("no pixels"))
+  let no_area = Ok(compare(a, cloudy, 0.15)) catch { e => Err(e) }
+  assert_true(no_area is Err(Invalid(reason)) && reason.contains("no pixels"))
   assert_true(
     inspect_sources(a, cloudy, 0.15, 1, 1, screen_qa=false, min_coverage=1.0).delta
     is Some(_),
