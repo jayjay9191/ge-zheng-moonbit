@@ -159,9 +159,10 @@ def fetch(scenes=SCENES, center=CENTER, output=Path("data")):
             data = json.dumps(payload, separators=(",", ":")).encode("utf-8")
             entry = {"file": path.as_posix(), "stac": item_url,
                      "sha256": hashlib.sha256(data).hexdigest(),
-                     "assets": assets, "center_lonlat": center}
+                     "assets": assets, "center_lonlat": list(center)}
             catalog[scene] = catalog_entry(item, item_url)
             catalog[scene]["cutout"] = capture_window(assets["red"]["window"], payload)
+            catalog[scene]["center"] = {"lonlat": list(center), "utm": [x[0], y[0]]}
             validate_source(entry, payload, catalog[scene], scene)
             (staged / path.name).write_bytes(data)
             sources.append(entry)

@@ -233,6 +233,9 @@ def verify_source_manifest():
         altered.with_name(CATALOG_NAME).write_bytes(manifest.with_name(CATALOG_NAME).read_bytes())
         entries = json.loads(manifest.read_bytes())
         cases = [[entries[0], entries[0]]]
+        candidate = json.loads(manifest.read_bytes())
+        candidate[0]["center_lonlat"] = [0, 0]
+        cases.append(candidate)
         for band, column in (("nir", 3671), ("qa", -1)):
             candidate = json.loads(manifest.read_bytes())
             candidate[0]["assets"][band]["window"][0] = column
@@ -243,8 +246,8 @@ def verify_source_manifest():
                 load_pair(ROOT, altered)
             except ValueError:
                 continue
-            raise AssertionError("invalid scene pair or band window was accepted")
-    print("PASS archived source pair rejects duplicate scenes and shifted/negative band windows")
+            raise AssertionError("invalid scene pair, band window or crop center was accepted")
+    print("PASS archived source pair rejects duplicate scenes, invalid band windows and altered crop centers")
 
 
 def verify_sweep(paths, a, b, screen, offsets, flags, *, boundary=False):

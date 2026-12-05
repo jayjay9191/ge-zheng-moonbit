@@ -79,6 +79,7 @@ class ReplayEvidence(unittest.TestCase):
                       ndvi_before=[None, 0], ndvi_after=[0, 0], delta=[None, 0],
                       water_code=[-1, 0], classes=[-2, 0], excluded=1, valid=1,
                       valid_fraction=0.5, stable=1, loss=0, gain=0, overlap=2,
+                      mean_delta=0.0, max_abs_delta=0.0,
                       gain_m2="0", loss_m2="0", both_nonwater_valid=1,
                       before_only_water=0, after_only_water=0, both_water=0,
                       both_nonwater_gain=0, both_nonwater_loss=0)
@@ -86,7 +87,9 @@ class ReplayEvidence(unittest.TestCase):
         for key, forged in (("before_reason", [0, 0]), ("after_reason", []),
                             ("first_qa", qa), ("first_scene", "wrong"),
                             ("second_date", "wrong"), ("epsg", 32601), ("cell", 15),
-                            ("threshold", 0.16), ("valid_fraction", 0.75)):
+                            ("threshold", 0.16), ("valid_fraction", 0.75),
+                            ("mean_delta", -1.0), ("max_abs_delta", -1.0), ("gain_m2", 0.9),
+                            ("classes", [-2, False])):
             with self.subTest(key=key), self.assertRaises(AssertionError):
                 verify(dict(result, **{key: forged}), a, b, 0.15)
 

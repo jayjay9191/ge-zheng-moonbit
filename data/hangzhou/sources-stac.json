@@ -34,6 +34,16 @@
         "qa": "a1c0ce3a7d428cefdc319c81bc0743fbcf95632c4e30d40d1dfa823b2552765b",
         "saturation": "c35020473aed1b4642cd726cad727b63fff2824ad68cedd7ffb73c7cbd890479"
       }
+    },
+    "center": {
+      "lonlat": [
+        120.24,
+        30.275
+      ],
+      "utm": [
+        811707.5880514191,
+        3353704.4474425185
+      ]
     }
   },
   "LC08_L2SP_119039_20241106_02_T1": {
@@ -71,6 +81,16 @@
         "qa": "70db8954b5cfd0f710fd0f890d28d90d42b91350f2a9cf5f5f75c28e1c88aacb",
         "saturation": "c35020473aed1b4642cd726cad727b63fff2824ad68cedd7ffb73c7cbd890479"
       }
+    },
+    "center": {
+      "lonlat": [
+        120.24,
+        30.275
+      ],
+      "utm": [
+        811707.5880514191,
+        3353704.4474425185
+      ]
     }
   }
 }

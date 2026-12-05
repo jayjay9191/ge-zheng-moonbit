@@ -429,7 +429,7 @@ fn main {
         }
         if verify_witness is Some(path) {
           let supplied : Array[@audit.NdviPairWitness] = @json.from_json(
-            @json.parse(read_utf8(path)),
+            @json.parse(read_utf8(path), reject_duplicate_keys=true),
           )
           match
             @audit.verify_ndvi_witness(
@@ -447,11 +447,15 @@ fn main {
                 "valid": Json(true),
                 "audit": @json.ToJson::to_json(audit),
               })
-            Err(failure) =>
-              Json::object({
+            Err(failure) => {
+              let response = Json::object({
                 "valid": Json(false),
                 "failure": @json.ToJson::to_json(failure),
               })
+              println(response.stringify())
+              set_exit_code(1)
+              return
+            }
           }
         } else if witness {
           let changes = @audit.ndvi_neutralization_witness(
@@ -582,6 +586,7 @@ fn main {
         connectivity~,
         min_pixels~,
         land_only~,
+        min_coverage=minimum,
       )
       println(@json.ToJson::to_json(patches).stringify())
       return
@@ -628,3 +633,8 @@ fn number_or_null(value : Double?) -> Json {
 fn nullable_grid(values : Array[Double?]) -> Json {
   Json::array(values.map(number_or_null))
 }
+
+///|
+// Set the command status without dropping JSON queued on a redirected stdout.
+extern "js" fn set_exit_code(status : Int32) -> Unit =
+  #| (status) => { process.exitCode = status; }

@@ -189,3 +189,23 @@ class GeoTiffExport(unittest.TestCase):
                 results.append((dataset.read(1).tolist(), tags))
         self.assertEqual(results[0][0], results[1][0])
         self.assertNotEqual(results[0][1], results[1][1])
+
+    def test_stability_raster_reconciles_invariant_pixels_with_every_scenario(self):
+        offsets = [(0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)]
+        scenarios = [dict(dc=dc, dr=dr, gain=int(dc == 1), loss=0,
+                          stable=int(dc != 1), different_from_base=int(dc == 1))
+                     for dc, dr in offsets]
+        original = dict(self.grid, stability=[2], valid=1, unstable=1, scenarios=scenarios)
+        self.write_result(original)
+        with rasterio.open(export(self.source, self.root / "genuine")[0]) as dataset:
+            self.assertEqual(dataset.read(1).tolist(), [[2]])
+        for name, alterations in (
+            ("counts", dict(stability=[0], unstable=0)),
+            ("changes", dict(scenarios=[dict(case, different_from_base=0) for case in scenarios])),
+        ):
+            with self.subTest(name=name):
+                self.write_result(dict(original, **alterations))
+                output = self.root / name
+                with self.assertRaisesRegex(ValueError, "Stability|Alignment"):
+                    export(self.source, output)
+                self.assertFalse(output.exists())

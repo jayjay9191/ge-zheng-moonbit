@@ -28,6 +28,7 @@ pub fn change_regions(
   connectivity~ : Int32 = 4,
   min_pixels~ : Int32 = 1,
   land_only~ : Bool = false,
+  min_coverage~ : Double = 0.0,
 ) -> ChangeRegions raise AuditError {
   if connectivity != 4 && connectivity != 8 {
     raise Invalid("region connectivity must be 4 or 8")
@@ -38,6 +39,7 @@ pub fn change_regions(
   if audit.cell != 30 {
     raise Invalid("region area requires 30 m pixels")
   }
+  validate_coverage(min_coverage)
   let size = complete_class_grid(audit)
   if land_only && audit.water_code.length() != size {
     raise Invalid("land-only regions require complete water flags")
@@ -141,6 +143,10 @@ pub fn change_regions(
       audit.valid - wet[1] - wet[2] - wet[3],
     ] {
     raise Invalid("water flags disagree with land-only counts")
+  }
+  if min_coverage > 0.0 {
+    let count = if land_only { audit.both_nonwater_valid } else { audit.valid }
+    ignore(shared_coverage(count, size, min_coverage))
   }
   let stats = slot => {
     regions: regions[slot],

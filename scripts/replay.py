@@ -76,6 +76,8 @@ def verify(result, a, b, threshold, screen_qa=True):
     counts = {-2: 0, -1: 0, 0: 0, 1: 0}
     reasons = Counter(), Counter()
     max_error = 0.0
+    delta_sum = 0.0
+    largest_delta = 0.0
     water_counts = [0, 0, 0, 0]
     land_change = {-1: 0, 0: 0, 1: 0}
     for i, point in enumerate(points):
@@ -101,6 +103,8 @@ def verify(result, a, b, threshold, screen_qa=True):
             assert result["delta"][i] is None, i
         else:
             d = float(y - x)
+            delta_sum += d
+            largest_delta = max(largest_delta, abs(d))
             label = int(d >= cut) - int(d <= -cut)
             a_is_water = bool(a["qa"][ia] & 128)
             b_is_water = bool(b["qa"][ib] & 128)
@@ -112,7 +116,7 @@ def verify(result, a, b, threshold, screen_qa=True):
             err = abs(d - result["delta"][i])
             assert err == 0.0, (i, err)
             max_error = max(max_error, err)
-        assert result["classes"][i] == label, i
+        assert type(result["classes"][i]) is int and result["classes"][i] == label, i
         counts[label] += 1
     assert [result[k] for k in ("excluded", "loss", "stable", "gain")] == [
         counts[k] for k in (-2, -1, 0, 1)]
@@ -125,8 +129,12 @@ def verify(result, a, b, threshold, screen_qa=True):
         for i, name in enumerate(qa_fields, 1):
             actual_count = result[key][name]
             assert type(actual_count) is int and actual_count == totals[i], (key, name)
-    assert int(result["gain_m2"]) == counts[1] * 900
-    assert int(result["loss_m2"]) == counts[-1] * 900
+    valid = count - counts[-2]
+    assert result["mean_delta"] == delta_sum / valid
+    assert result["max_abs_delta"] == largest_delta
+    for key, expected_area in (("gain_m2", counts[1] * 900), ("loss_m2", counts[-1] * 900)):
+        area = result[key]
+        assert type(area) in (int, str) and str(area) == str(expected_area), (key, area, expected_area)
     keys = ("both_nonwater_valid", "before_only_water", "after_only_water", "both_water")
     assert [result[k] for k in keys] == water_counts
     assert result["both_nonwater_gain"] == land_change[1]

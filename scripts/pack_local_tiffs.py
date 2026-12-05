@@ -25,9 +25,11 @@ def read_landsat_band(src, label, *, window=None):
 
 
 def pack(scene, date_text, paths):
-    date.fromisoformat(date_text)
+    date_text = date.fromisoformat(date_text).isoformat()
     if not scene.strip():
         raise ValueError("Scene ID is required")
+    if len({path.resolve() for path in paths.values()}) != len(paths):
+        raise ValueError("Different Landsat roles require separate band files")
     bands = {}
     grid = None
     for label, path in paths.items():
@@ -36,6 +38,7 @@ def pack(scene, date_text, paths):
             t = src.transform
             if (epsg is None or epsg // 100 not in (326, 327) or not 1 <= epsg % 100 <= 60
                     or (t.a, t.b, t.d, t.e) != (30, 0, 0, -30)
+                    or not 0 <= t.c <= 1000000 or not 0 <= t.f <= 10000000
                     or floor(t.c) != t.c or floor(t.f) != t.f):
                 raise ValueError(f"{label}: expected a north-up 30 m WGS84 UTM grid")
             current = (epsg, int(t.c), int(t.f), src.width, src.height)

@@ -22,13 +22,14 @@ def run(folder, *flags, success=True, threshold="0.15"):
                     *flags, success=success, threshold=threshold)
 
 
-def run_pair(paths, *flags, success=True, threshold="0.15"):
+def run_pair(paths, *flags, success=True, threshold="0.15", rejection_json=False):
     result = subprocess.run(
         ["node", str(PROGRAM), *paths, threshold, *flags],
         cwd=ROOT, capture_output=True, text=True, encoding="utf-8", timeout=30,
     )
-    assert result.returncode == (0 if success else 2), (result.stdout + result.stderr)[:600]
-    return json.loads(result.stdout) if success else result.stdout
+    expected = 1 if rejection_json else (0 if success else 2)
+    assert result.returncode == expected, (result.stdout + result.stderr)[:600]
+    return json.loads(result.stdout) if success or rejection_json else result.stdout
 
 
 def verify_calibration_policy():
@@ -648,7 +649,7 @@ def main():
                                 observed = sum(int(b >= bound_cut) - int(a >= bound_cut) for a, b in pairs)
                                 assert verified["audit"] == dict(observed_net=observed, final_net=0, changed_pairs=minimum)
                                 proof.write_text(json.dumps(witness + witness[:1]), encoding="utf-8")
-                                rejected = run_pair(paths, "0.5", *check, threshold="--transitions")
+                                rejected = run_pair(paths, "0.5", *check, threshold="--transitions", rejection_json=True)
                                 assert rejected["valid"] is False and "RepeatedCell" in json.dumps(rejected["failure"])
                                 print(f"PASS {len(witness)} pairs verified at {tolerance}; repeated coordinate rejected")
                     if not flags and not extra:

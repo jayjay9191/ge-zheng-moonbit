@@ -71,7 +71,12 @@ def validate_source(entry, chip, official, label):
             raise ValueError(f"{label}: Landsat assets use different source windows")
 
     rows, columns = official["shape"]
-    a, b, c, d, e, f = official["transform"]
+    transform = official["transform"]
+    if len(transform) == 9 and transform[6:] == [0, 0, 1]:
+        transform = transform[:6]
+    if len(transform) != 6:
+        raise ValueError(f"{label}: invalid STAC affine transform")
+    a, b, c, d, e, f = transform
     col, row, width, height = reference
     if (a, b, d, e) != (30, 0, 0, -30) or chip["cell"] != 30 or chip["epsg"] != official["epsg"]:
         raise ValueError(f"{label}: chip CRS or resolution differs from the STAC grid")
@@ -84,6 +89,24 @@ def validate_source(entry, chip, official, label):
         raise ValueError(f"{label}: source window differs from the archived cutout")
     if cutout != capture_window(reference, chip):
         raise ValueError(f"{label}: band samples differ from the archived cutout")
+
+    center = entry.get("center_lonlat")
+    if center is not None or "center" in official:
+        archived_center = official.get("center")
+        if (not isinstance(center, list) or len(center) != 2
+                or not all(type(value) in (int, float) and -limit <= value <= limit
+                           for value, limit in zip(center, (180, 90)))
+                or not isinstance(archived_center, dict) or center != archived_center.get("lonlat")):
+            raise ValueError(f"{label}: center differs from the archived source request")
+        projected = archived_center.get("utm")
+        if (not isinstance(projected, list) or len(projected) != 2
+                or not all(type(value) in (int, float) for value in projected)):
+            raise ValueError(f"{label}: invalid archived projected center")
+        x, y = projected
+        center_x = chip["x"] + a * (width // 2)
+        center_y = chip["y"] + e * (height // 2)
+        if not (0 <= x - center_x < a and 0 <= center_y - y < -e):
+            raise ValueError(f"{label}: the requested center maps to a different crop window")
 
 
 def load_pair(root: Path, manifest: Path):

@@ -5,7 +5,7 @@
 
 - **200 项手写测试**，另有 4 项基准测试。库接口用例覆盖裁片、QA、浮点临界和空间偏移。
 - **4 地、每地 2 期 Landsat 裁片**。四地有 Python 独立复跑。四地 ArcGIS Pro Spatial Analyst 基线覆盖两种 QA 模式，131,072 个分类像元在 CI 中逐个对照。
-- [一分钟演示](docs/feidong-60s.mp4) · [GitHub v0.4.0](https://github.com/jayjay9191/ge-zheng-moonbit/releases/tag/v0.4.0) · [Mooncakes 0.3.6](https://mooncakes.io/docs/jayjay9191/ge-zheng-moonbit) · [自动复跑](#第一次复跑--一像元错位会改变结论吗)
+- [一分钟演示](docs/feidong-60s.mp4) · [GitHub v0.4.0](https://github.com/jayjay9191/ge-zheng-moonbit/releases/tag/v0.4.0) · [已发布的 Mooncakes 0.4.0](https://mooncakes.io/docs/jayjay9191/ge-zheng-moonbit%400.4.0) · [自动复跑](#第一次复跑--一像元错位会改变结论吗)
 
 [下载离线试用包](https://github.com/jayjay9191/ge-zheng-moonbit/releases/download/v0.4.0/gridproof-offline-v0.4.0.zip) · [四地逐像元验证报告](docs/verification-report.md) · [安装与复跑](#安装与复跑) · [MoonBit 核心算法](alignment.mbt) · [GitHub CI](https://github.com/jayjay9191/ge-zheng-moonbit/actions/workflows/verify.yml)
 
@@ -361,7 +361,7 @@ moon run cmd/main -- data/feidong/scene-1.json data/feidong/scene-2.json --trans
 
 ## 验收外部像元见证
 
-将 `--witness` 输出中 `witness` 数组单独保存为 JSON。在相同裁片、阈值、容差和筛选配置下，用 `--verify-witness <JSON 文件>` 替换 `--witness`。MoonBit 使用 `Result` 返回验收结果。错误枚举分别保留重复坐标、无有效覆盖、越容差、净变化未归零及可以用更少像元对完成的证据。肥东 276 对见证经独立回查和验收，追加一个重复坐标会被拒绝。
+将 `--witness` 输出中 `witness` 数组单独保存为 JSON。在相同裁片、阈值、容差和筛选配置下，用 `--verify-witness <JSON 文件>` 替换 `--witness`。MoonBit 使用 `Result` 返回验收结果。错误枚举分别保留重复坐标、无有效覆盖、越容差、净变化未归零及可以用更少像元对完成的证据。肥东 276 对见证经独立回查和验收，追加一个重复坐标会被拒绝。见证核查不通过时仍输出结构化原因，进程返回 1。格式或输入错误返回 2。
 
 ## 多阈值、QA 配对与分块复跑
 
@@ -447,12 +447,14 @@ CI 对照完整网格验证坐标、类别和差值。
 
 ## 离线验收包
 
-[下载离线验收包](https://github.com/jayjay9191/ge-zheng-moonbit/releases/download/v0.4.0/gridproof-offline-v0.4.0.zip)并解压。包内有预编译的 `gezheng.js`、四地裁片与 SHA-256 来源清单、复跑脚本及源码记录（`SOURCE.txt`）。`sweeps/` 中的四份结果保存了启用 QA 时九种取样的多阈值面积和净变化区间。
+在干净的 Git 检出中运行 `python -X utf8 scripts/build_offline_review.py`。脚本使用 MoonBit 的 JS 目标编译，复算四地并在临时目录解包重做两份报告。
+
+[下载离线验收包](https://github.com/jayjay9191/ge-zheng-moonbit/releases/download/v0.4.0/gridproof-offline-v0.4.0.zip)。发布的 0.4.0 包有预编译的 `gezheng.js`、四地裁片与 SHA-256 来源清单、复跑脚本及报告。当前源码重建的新包增加 Windows 启动器和 `SOURCE.txt`。`sweeps/` 中的四份结果保存了启用 QA 时九种取样的多阈值面积和净变化区间。
 
 [GitHub Actions 自动验收](https://github.com/jayjay9191/ge-zheng-moonbit/actions/workflows/verify.yml)
 
 1. 双击 **格证-实测报告.html** 查看两期 NDVI、变化分类、三组验证和像元查询。可切换 0.10、0.15、0.20 三档阈值，也可以只看两期 QA 均未标水的区域。报告可以离线打开。
-2. Windows 双击 **试跑.cmd**，可复算巢湖与肥东报告，并独立核对四地多阈值曲线。需要 Node.js 24 和 Python 3.10+。样例已随包提供，复跑无须下载数据或安装第三方 Python 包。
+2. Windows 在当前源码重建的验收包中双击 **试跑.cmd**，可复算巢湖与肥东报告，并独立核对四地多阈值曲线。需要 Node.js 24 和 Python 3.10+。样例已随包提供，复跑无须下载数据或安装第三方 Python 包。
 3. 比较自备的同规格裁片，用编译产物执行：
 
 ```console
@@ -507,7 +509,7 @@ node gezheng.js data/hangzhou/scene-1.json data/hangzhou/scene-2.json --shift-sw
 
 项目代码采用 Apache-2.0。核心库使用 MoonBit 标准库。取数和 GeoTIFF 脚本使用 Rasterio、NumPy 与 Requests，依赖在运行环境中安装。[项目许可证](LICENSE) · [MoonBit 标准库许可证](https://github.com/moonbitlang/core/blob/main/LICENSE) · [Rasterio 许可证](https://github.com/rasterio/rasterio/blob/main/LICENSE.txt) · [NumPy 许可证](https://numpy.org/doc/stable/license.html) · [Requests 许可证](https://github.com/psf/requests/blob/main/LICENSE)
 
-Landsat 影像由 USGS 提供。各样区清单记录场景标识、原始资产、裁片窗口和 SHA-256。同目录的 `sources-stac.json` 保留从 Microsoft Planetary Computer STAC 取得的场景日期、网格和各角色资产地址。离线核验逐项比对波段 URL，并从源仿射变换和裁片窗口复算坐标。归档还锁定原始窗口与四个 UInt16 波段的像元摘要，裁片或清单重算哈希后也须和原归档证据一致。[巢湖](data/sources.json) · [肥东](data/feidong/sources.json) · [南京](data/nanjing/sources.json) · [杭州](data/hangzhou/sources.json) · [USGS 数据使用与引用说明](https://www.usgs.gov/centers/eros/data-citation)
+Landsat 影像由 USGS 提供。各样区清单记录场景标识、原始资产、裁片窗口和 SHA-256。同目录的 `sources-stac.json` 保留从 Microsoft Planetary Computer STAC 取得的场景日期、网格和各角色资产地址。离线核验逐项比对波段 URL，并从源仿射变换和裁片窗口复算坐标。四地档案保留裁片请求中心及其 UTM 坐标，核验该点是否落在本次裁片选取的中央像元。归档还锁定原始窗口与四个 UInt16 波段的像元摘要，裁片或清单重算哈希后也须和原归档证据一致。[巢湖](data/sources.json) · [肥东](data/feidong/sources.json) · [南京](data/nanjing/sources.json) · [杭州](data/hangzhou/sources.json) · [USGS 数据使用与引用说明](https://www.usgs.gov/centers/eros/data-citation)
 
 ## 实现与验证
 

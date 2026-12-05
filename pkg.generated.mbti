@@ -17,7 +17,7 @@ pub fn alignment_threshold_sweep(Chip, Chip, Array[Double], include_diagonals? :
 
 pub fn alignment_threshold_sweep_with_direction(Chip, Chip, Array[Double], include_diagonals? : Bool, screen_qa? : Bool, min_coverage? : Double) -> (AlignmentThresholdSweep, Array[AlignmentDirectionBounds]) raise AuditError
 
-pub fn change_regions(Audit, connectivity? : Int32, min_pixels? : Int32, land_only? : Bool) -> ChangeRegions raise AuditError
+pub fn change_regions(Audit, connectivity? : Int32, min_pixels? : Int32, land_only? : Bool, min_coverage? : Double) -> ChangeRegions raise AuditError
 
 pub fn compare(Chip, Chip, Double, screen_qa? : Bool, min_coverage? : Double, pixel_grids? : Bool) -> Audit raise AuditError
 

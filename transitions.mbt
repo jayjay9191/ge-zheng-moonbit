@@ -189,8 +189,13 @@ pub fn summarize_ndvi_transitions(
     matrix.excluded < 0 ||
     matrix.excluded > 2048 * 2048 - matrix.valid ||
     matrix.water_excluded < 0 ||
-    matrix.water_excluded > matrix.excluded {
+    matrix.water_excluded > matrix.excluded ||
+    (!matrix.land_only && matrix.water_excluded != 0) {
     raise Invalid("NDVI transition dimensions or totals are invalid")
+  }
+  if matrix.valid_fraction !=
+    matrix.valid.to_double() / (matrix.valid + matrix.excluded).to_double() {
+    raise Invalid("NDVI transition coverage disagrees with the pixel total")
   }
   let before_counts = Array::make(bands, 0)
   let after_counts = Array::make(bands, 0)
